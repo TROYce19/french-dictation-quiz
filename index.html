@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>法语单词默写器</title>
+<style>
+/* ==========================================================================
+   法语单词默写器 — 克制的高级感（参考 XOTD 设计语言）
+   暖白 / 深炭双主题 · 单一淡紫强调色 · transform/opacity 动效
+   ========================================================================== */
+
+/* ===== 01. 设计令牌 ===== */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+      'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 0.2s;
+  --dur-base: 0.35s;
+  --dur-slow: 0.7s;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+}
+
+/* —— 暖白（日间） —— */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --surface-2: #f4f2ee;
+  --text-1: #1d1c1a;
+  --text-2: #5f5d56;
+  --text-3: #9c988f;
+  --border: rgba(29, 28, 26, 0.08);
+  --border-strong: rgba(29, 28, 26, 0.16);
+  --accent: #5757d1;
+  --accent-strong: #4747b8;
+  --accent-soft: rgba(87, 87, 209, 0.10);
+  --btn-bg: #1d1c1a;
+  --btn-bg-hover: #32302c;
+  --btn-fg: #faf9f7;
+  --success: #2e7d52;
+  --success-soft: rgba(46, 125, 82, 0.10);
+  --danger: #c2402f;
+  --danger-soft: rgba(194, 64, 47, 0.09);
+  --shadow-1: 0 1px 2px rgba(25, 22, 18, 0.05);
+  --shadow-2: 0 1px 2px rgba(25, 22, 18, 0.05), 0 4px 14px -2px rgba(25, 22, 18, 0.07);
+  --shadow-3: 0 2px 4px rgba(25, 22, 18, 0.05), 0 14px 32px -8px rgba(25, 22, 18, 0.14);
+  --noise-opacity: 0.028;
+}
+
+/* —— 深炭（夜间） —— */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121214;
+  --surface: #1a1a1e;
+  --surface-2: #212126;
+  --text-1: #ececea;
+  --text-2: #a3a29c;
+  --text-3: #6e6d68;
+  --border: rgba(236, 236, 234, 0.08);
+  --border-strong: rgba(236, 236, 234, 0.16);
+  --accent: #8b8bea;
+  --accent-strong: #a3a3f2;
+  --accent-soft: rgba(139, 139, 234, 0.14);
+  --btn-bg: #ececea;
+  --btn-bg-hover: #ffffff;
+  --btn-fg: #141417;
+  --success: #6fbf94;
+  --success-soft: rgba(111, 191, 148, 0.12);
+  --danger: #e07b6c;
+  --danger-soft: rgba(224, 123, 108, 0.12);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px -2px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 36px -8px rgba(0, 0, 0, 0.5);
+  --noise-opacity: 0.045;
+}
+
+/* ===== 02. Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: 0.012em;
+  color: var(--text-1);
+  background-color: var(--bg);
+  /* 顶部一抹极淡的强调色环境光 */
+  background-image: radial-gradient(1100px 480px at 50% -120px, var(--accent-soft), transparent 70%);
+  background-repeat: no-repeat;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+  transition: background-color 0.45s var(--ease), color 0.45s var(--ease);
+}
+
+/* 噪点纹理（极淡） */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--noise-opacity);
+  pointer-events: none;
+  z-index: 998;
+}
+
+::selection { background: var(--accent-soft); }
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--text-3); }
+
+/* ===== 03. 布局 ===== */
+#app { position: relative; z-index: 2; height: 100%; }
+.screen {
+  position: absolute; inset: 0;
+  padding: 30px 34px;
+  display: flex; flex-direction: column;
+  animation: fadeUp 0.6s var(--ease) both;
+}
+.hidden { display: none !important; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ===== 04. 表面卡片 ===== */
+.glass {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  transition: transform var(--dur-base) var(--ease),
+      box-shadow var(--dur-base) var(--ease),
+      border-color var(--dur-base) ease,
+      background-color 0.45s var(--ease);
+}
+.glass.lift:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-3);
+  border-color: var(--border-strong);
+}
+
+/* ===== 05. 主题切换 ===== */
+.theme-toggle {
+  position: fixed; top: 18px; right: 20px; z-index: 50;
+  width: 36px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
+}
+.theme-toggle:hover { background: var(--surface-2); color: var(--text-1); transform: translateY(-1px); }
+.theme-toggle:active { transform: translateY(0) scale(0.94); }
+.theme-toggle svg { width: 17px; height: 17px; }
+:root[data-theme="light"] .ico-sun { display: none; }
+:root[data-theme="dark"] .ico-moon { display: none; }
+
+/* ===== 06. 按钮 ===== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 18px;
+  font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0.01em;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: var(--btn-bg); color: var(--btn-fg);
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      color var(--dur-fast) ease;
+}
+.btn:hover { transform: translateY(-1px); background: var(--btn-bg-hover); box-shadow: var(--shadow-2); }
+.btn:active { transform: translateY(0) scale(0.98); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+.btn.ghost {
+  background: var(--surface); color: var(--text-1);
+  border-color: var(--border-strong);
+}
+.btn.ghost:hover { border-color: var(--text-3); box-shadow: var(--shadow-1); background: var(--surface); }
+
+.start-btn { margin-top: 26px; width: 100%; font-size: 16px; padding: 14px; }
+
+/* ===== 07. 标题 ===== */
+.big-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--text-1);
+}
+.subtitle { color: var(--text-2); font-size: 13.5px; margin-top: 6px; }
+
+.sec-title {
+  font-size: 12px; font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 22px 0 10px;
+}
+.sec-title:first-child { margin-top: 0; }
+
+/* ===== 08. 选择 chip / pill ===== */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 16px;
+  font-size: 13.5px; font-weight: 500;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
+}
+.chip:hover { color: var(--text-1); transform: translateY(-1px); box-shadow: var(--shadow-1); }
+.chip:active { transform: translateY(0) scale(0.97); }
+.chip.on {
+  background: var(--btn-bg); color: var(--btn-fg);
+  border-color: transparent;
+  box-shadow: var(--shadow-2);
+}
+
+/* ===== 09. 模式卡片 ===== */
+.mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mode-card {
+  padding: 16px 14px; text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  transition: transform var(--dur-base) var(--ease),
+      box-shadow var(--dur-base) var(--ease),
+      border-color var(--dur-base) ease,
+      background-color var(--dur-base) ease;
+}
+.mode-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-3); border-color: var(--border-strong); }
+.mode-card .m-ico { font-size: 20px; }
+.mode-card .m-name { font-weight: 600; margin-top: 6px; font-size: 14.5px; color: var(--text-1); }
+.mode-card .m-desc { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+.mode-card.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+/* ===== 10. 开关 ===== */
+.switch-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.switch {
+  position: relative; flex: none;
+  width: 46px; height: 27px; border-radius: var(--radius-full);
+  background: var(--border-strong); cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease);
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 21px; height: 21px; border-radius: 50%;
+  background: #fff; box-shadow: var(--shadow-1);
+  transition: transform var(--dur-base) var(--ease);
+}
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(19px); }
+.switch-label { font-size: 13.5px; color: var(--text-2); }
+
+/* ===== 11. 设置卡片 ===== */
+.settings-card { padding: 32px 36px; width: min(660px, 100%); margin: auto; }
+
+/* ===== 12. 测验界面 ===== */
+.topbar { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.progress-track {
+  flex: 1; height: 4px; border-radius: 2px;
+  background: var(--border); overflow: hidden;
+}
+.progress-fill {
+  height: 100%; width: 0%; border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.5s var(--ease);
+}
+.pill {
+  padding: 4px 12px; border-radius: var(--radius-full);
+  font-size: 12.5px; font-weight: 600; color: var(--text-2);
+  background: var(--surface); border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.pill.ok { color: var(--success); background: var(--success-soft); border-color: transparent; }
+.pill.bad { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+.counter { font-size: 13px; color: var(--text-3); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.mode-tag {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 10px;
+}
+
+.question-card { padding: 34px 36px; margin-bottom: 18px; }
+.question {
+  font-family: var(--font-serif);
+  font-weight: 700; font-size: 25px; line-height: 1.5; color: var(--text-1);
+}
+.question .blank {
+  display: inline-block; min-width: 110px; text-align: center;
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+  padding: 0 8px; margin: 0 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent-soft);
+}
+.hint { font-size: 13px; color: var(--text-3); margin-top: 14px; }
+
+.input-row { display: flex; gap: 12px; margin-bottom: 12px; }
+.answer-input {
+  flex: 1; font-family: inherit; font-size: 17px; font-weight: 500; color: var(--text-1);
+  padding: 13px 16px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong); background: var(--surface);
+  outline: none;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.answer-input::placeholder { color: var(--text-3); font-weight: 400; }
+.answer-input:hover { border-color: var(--text-3); }
+.answer-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+.aux-row { display: flex; gap: 10px; margin-bottom: 14px; }
+
+.feedback {
+  display: none; align-items: center; gap: 10px;
+  padding: 12px 16px; border-radius: var(--radius-md);
+  font-size: 15px; font-weight: 600; margin-bottom: 14px;
+  border: 1px solid transparent;
+  animation: popIn 0.4s var(--ease) both;
+}
+.feedback.show { display: flex; }
+.feedback.ok { background: var(--success-soft); color: var(--success); border-color: var(--success-soft); }
+.feedback.bad { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-soft); }
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.shake { animation: shake 0.4s ease; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+}
+
+.info-card { padding: 24px 28px; flex: 1; overflow-y: auto; display: none; }
+.info-card.show { display: block; animation: fadeUp 0.5s var(--ease) both; }
+.info-head {
+  font-family: var(--font-serif);
+  font-weight: 700; font-size: 19px; color: var(--text-1);
+}
+.info-head .ipa { font-size: 13.5px; font-weight: 400; color: var(--text-3); margin-left: 6px; }
+.info-line { margin-top: 8px; font-size: 14.5px; line-height: 1.6; }
+.info-line .k { color: var(--text-3); font-weight: 600; margin-right: 8px; font-size: 13px; }
+.info-ex {
+  margin-top: 8px; padding: 10px 14px;
+  background: var(--surface-2);
+  border-left: 2px solid var(--border-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.info-ex .fr { font-weight: 600; color: var(--text-1); font-size: 14px; }
+.info-ex .zh { color: var(--text-2); font-size: 13px; margin-top: 3px; }
+.info-note {
+  margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-md);
+  font-size: 13.5px; line-height: 1.7;
+  background: var(--accent-soft); color: var(--text-2);
+}
+.info-note b { color: var(--accent); font-weight: 600; }
+.answer-reveal { margin-top: 14px; font-size: 16px; font-weight: 700; color: var(--accent); }
+
+.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+
+/* ===== 13. 结束界面 ===== */
+.finish-card { padding: 36px 40px; width: min(680px, 100%); margin: auto; text-align: center; }
+.finish-emoji { font-size: 46px; animation: floaty 3.4s ease-in-out infinite; }
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.stat-row { display: flex; gap: 14px; justify-content: center; margin: 22px 0; }
+.stat-box {
+  flex: 1; padding: 18px 10px; border-radius: var(--radius-md);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-1);
+}
+.stat-box .num { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font-serif); }
+.stat-box .lbl { font-size: 12.5px; color: var(--text-3); margin-top: 4px; }
+.num.ok-t { color: var(--success); }
+.num.bad-t { color: var(--danger); }
+.num.rate-t { color: var(--accent); }
+
+.review-wrap { text-align: left; margin-top: 16px; }
+.review-title { font-size: 13.5px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; }
+.review-list { max-height: 200px; overflow-y: auto; text-align: left; }
+.review-item {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 8px 12px; border-radius: var(--radius-sm);
+  font-size: 13.5px; transition: background-color var(--dur-fast) ease;
+}
+.review-item:hover { background: var(--surface-2); }
+.review-item .r-fr { font-weight: 600; color: var(--text-1); }
+.review-item .r-pos { color: var(--text-3); font-size: 12px; }
+.review-item .r-zh { color: var(--text-2); }
+.finish-btns { display: flex; gap: 12px; justify-content: center; margin-top: 24px; }
+
+.fade-in { animation: fadeUp 0.5s var(--ease) both; }
+
+/* ===== 14. Reduced Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+</style>
+</head>
+<body>
+
+  <button id="themeToggle" class="theme-toggle" title="切换日间/夜间模式" aria-label="切换主题">
+    <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </svg>
+    <svg class="ico-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+
+  <div id="app">
+
+    <!-- 设置界面 -->
+    <section id="settingsScreen" class="screen">
+      <div class="glass lift settings-card">
+        <div class="big-title">法语单词默写器</div>
+        <div class="subtitle">新大学法语 1（第三版）· Leçon 1–6 期末词汇 · 共 301 词</div>
+
+        <div class="sec-title">① 选择课文</div>
+        <div class="chips" id="lessonChips"></div>
+
+        <div class="sec-title">② 练习模式</div>
+        <div class="mode-grid" id="modeGrid">
+          <div class="mode-card" data-mode="zh2fr"><div class="m-ico">🇨🇳→🇫🇷</div><div class="m-name">中译法</div><div class="m-desc">看中文，写法语</div></div>
+          <div class="mode-card" data-mode="fr2zh"><div class="m-ico">🇫🇷→🇨🇳</div><div class="m-name">法译中</div><div class="m-desc">看法语，写中文</div></div>
+          <div class="mode-card" data-mode="cloze"><div class="m-ico">✍️</div><div class="m-name">句子填空</div><div class="m-desc">用提示词正确形式填空</div></div>
+        </div>
+
+        <div class="sec-title">③ 题目顺序</div>
+        <div class="chips" id="orderChips">
+          <div class="chip" data-order="random">随机打乱（推荐）</div>
+          <div class="chip" data-order="seq">按课文顺序</div>
+        </div>
+
+        <div class="sec-title">④ 选项</div>
+        <div class="switch-row">
+          <div class="switch" id="showAfterCorrect"></div>
+          <span class="switch-label">答对后也显示释义（默认：答对直接过）</span>
+        </div>
+
+        <button class="btn start-btn" id="startBtn">开始练习 →</button>
+      </div>
+    </section>
+
+    <!-- 测验界面 -->
+    <section id="quizScreen" class="screen hidden">
+      <div class="topbar">
+        <span class="counter" id="progressLbl">第 1 / 10 题</span>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <span class="pill ok" id="okPill">✓ 0</span>
+        <span class="pill bad" id="badPill">✗ 0</span>
+      </div>
+
+      <div class="mode-tag" id="modeTag"></div>
+
+      <div class="glass lift question-card" id="questionCard">
+        <div class="question" id="question"></div>
+        <div class="hint" id="hint"></div>
+      </div>
+
+      <div class="input-row">
+        <input class="answer-input" id="answerInput" placeholder="输入答案后按回车…" autocomplete="off">
+        <button class="btn" id="submitBtn">提交</button>
+      </div>
+
+      <div class="aux-row">
+        <button class="btn ghost" id="peekBtn">💡 查看释义</button>
+      </div>
+
+      <div class="feedback" id="feedback"></div>
+
+      <div class="glass info-card" id="infoCard"></div>
+
+      <div class="foot">
+        <button class="btn ghost" id="backBtn">← 返回设置</button>
+        <button class="btn" id="nextBtn" style="display:none">下一题 →</button>
+      </div>
+    </section>
+
+    <!-- 结束界面 -->
+    <section id="finishScreen" class="screen hidden">
+      <div class="glass lift finish-card">
+        <div class="finish-emoji" id="finishEmoji">🎉</div>
+        <div class="big-title" style="font-size:26px;margin-top:6px">练习完成！</div>
+        <div class="stat-row">
+          <div class="stat-box"><div class="num ok-t" id="finishOk">0</div><div class="lbl">答对</div></div>
+          <div class="stat-box"><div class="num bad-t" id="finishBad">0</div><div class="lbl">答错</div></div>
+          <div class="stat-box"><div class="num rate-t" id="finishRate">0%</div><div class="lbl">正确率</div></div>
+        </div>
+        <div class="review-wrap" id="reviewWrap" style="display:none">
+          <div class="review-title">需要复习的单词：</div>
+          <div class="review-list" id="reviewList"></div>
+        </div>
+        <div class="finish-btns">
+          <button class="btn" id="againBtn">再练一遍（同设置）</button>
+          <button class="btn ghost" id="finishBackBtn">返回设置</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+<script>
+const DATA = [{"id": "1-01", "fr": "comment", "ipa": "[kɔmɑ̃]", "pos": "adv.", "zh": "怎样，如何", "ex": [["Comment allez-vous ?", "您身体好吗？您怎么样？"]], "note": "疑问副词，用于提问方式或状态；如 Comment tu t'appelles ? 你叫什么名字？", "lesson": 1, "forms": null, "cloze": ["___ allez-vous ?", "comment"]}, {"id": "1-02", "fr": "bonjour", "ipa": "[bɔ̃ʒur]", "pos": "n.m.", "zh": "日安，早安", "ex": [["Bonjour, madame !", "夫人，您好！"]], "note": "白天（早上/下午）见面的问候语。", "lesson": 1, "forms": null, "cloze": ["___, madame !", "bonjour"]}, {"id": "1-03", "fr": "madame", "ipa": "[madam]", "pos": "n.f.", "zh": "夫人，太太", "ex": [["Bonjour, Madame Dupont !", "杜邦夫人，您好！"]], "note": "对已婚或成年女性的尊称；复数 mesdames，缩写 Mme。", "lesson": 1, "forms": null, "cloze": ["Bonjour, ___ Dupont !", "madame"]}, {"id": "1-04", "fr": "monsieur", "ipa": "[məsjø]", "pos": "n.m.", "zh": "先生", "ex": [["Voilà monsieur Li.", "这是李先生。"]], "note": "复数 messieurs，缩写 M.。", "lesson": 1, "forms": null, "cloze": ["Voilà ___ Li.", "monsieur"]}, {"id": "1-05", "fr": "très", "ipa": "[trɛ]", "pos": "adv.", "zh": "很，非常", "ex": [["Je vais très bien.", "我很好。"]], "note": "程度副词，置于形容词、副词前。", "lesson": 1, "forms": null, "cloze": ["Je vais ___ bien.", "très"]}, {"id": "1-06", "fr": "bien", "ipa": "[bjɛ̃]", "pos": "adv.", "zh": "好", "ex": [["Ça va bien, merci.", "很好，谢谢。"]], "note": "也可作名词 le bien（善、财产）。", "lesson": 1, "forms": null, "cloze": ["Ça va ___, merci.", "bien"]}, {"id": "1-07", "fr": "merci", "ipa": "[mɛrsi]", "pos": "interj.", "zh": "谢谢", "ex": [["Merci beaucoup !", "非常感谢！"]], "note": "merci de + 不定式 / merci pour + 名词。", "lesson": 1, "forms": null, "cloze": ["___ beaucoup !", "merci"]}, {"id": "1-08", "fr": "et", "ipa": "[e]", "pos": "conj.", "zh": "和；而", "ex": [["Mon père et ma mère.", "我的父亲和母亲。"]], "note": "并列连词，连接两个成分。", "lesson": 1, "forms": null, "cloze": ["Mon père ___ ma mère.", "et"]}, {"id": "1-09", "fr": "vous", "ipa": "[vu]", "pos": "pron.pers.", "zh": "您，你们", "ex": [["Vous êtes professeur ?", "您是老师吗？"]], "note": "第二人称复数，也作尊称“您”。", "lesson": 1, "forms": null, "cloze": ["___ êtes professeur ?", "vous"]}, {"id": "1-10", "fr": "moi", "ipa": "[mwa]", "pos": "pron.pers.", "zh": "我", "ex": [["Moi, je suis étudiant.", "我嘛，我是大学生。"]], "note": "重读人称代词，用于强调或介词后。", "lesson": 1, "forms": null, "cloze": ["___, je suis étudiant.", "moi"]}, {"id": "1-11", "fr": "aussi", "ipa": "[osi]", "pos": "adv.", "zh": "同样，也", "ex": [["Moi aussi, j'aime le français.", "我也喜欢法语。"]], "note": "置于动词后或句末，表示“也”。", "lesson": 1, "forms": null, "cloze": ["Moi ___, j'aime le français.", "aussi"]}, {"id": "1-12", "fr": "salut", "ipa": "[saly]", "pos": "n.m.", "zh": "致意；你好；再见", "ex": [["Salut, Marie !", "你好，玛丽！"]], "note": "口语中的问候与告别。", "lesson": 1, "forms": null, "cloze": ["___, Marie !", "salut"]}, {"id": "1-13", "fr": "ça", "ipa": "[sa]", "pos": "pron.dém.", "zh": "这个，那个", "ex": [["Ça va bien.", "很好；过得不错。"]], "note": "cela 的口语形式。", "lesson": 1, "forms": null, "cloze": ["___ va bien.", "ça"]}, {"id": "1-14", "fr": "toi", "ipa": "[twa]", "pos": "pron.pers.", "zh": "你", "ex": [["Et toi, comment vas-tu ?", "你呢，你怎么样？"]], "note": "重读人称代词。", "lesson": 1, "forms": null, "cloze": ["Et ___, comment vas-tu ?", "toi"]}, {"id": "1-15", "fr": "voilà", "ipa": "[vwala]", "pos": "prép.", "zh": "这是；那是", "ex": [["Voilà ma sœur.", "这是我姐姐。"]], "note": "用于介绍；voici 指近处，voilà 指较远处。", "lesson": 1, "forms": null, "cloze": ["___ ma sœur.", "voilà"]}, {"id": "1-16", "fr": "ma", "ipa": "[ma]", "pos": "adj.poss.", "zh": "我的", "ex": [["C'est ma mère.", "这是我母亲。"]], "note": "单数阴性物主形容词；阳性 mon，复数 mes。", "lesson": 1, "forms": null, "cloze": ["C'est ___ mère.", "ma"]}, {"id": "1-17", "fr": "sœur", "ipa": "[sœr]", "pos": "n.f.", "zh": "姐姐，妹妹", "ex": [["Ma sœur s'appelle Anne.", "我姐姐叫安娜。"]], "note": "阴性名词；法语中姐姐、妹妹同词。", "lesson": 1, "forms": null, "cloze": ["Ma ___ s'appelle Anne.", "sœur"]}, {"id": "1-18", "fr": "qui", "ipa": "[ki]", "pos": "pron.interr.", "zh": "谁", "ex": [["Qui est-ce ?", "这是谁？"]], "note": "疑问代词，也可作关系代词。", "lesson": 1, "forms": null, "cloze": ["___ est-ce ?", "qui"]}, {"id": "1-19", "fr": "ce", "ipa": "[sə]", "pos": "pron.dém.", "zh": "这，那；这个，那个", "ex": [["C'est un livre.", "这是一本书。"]], "note": "ce + est 缩合为 c'est。", "lesson": 1, "forms": null, "cloze": ["___ est un livre.", "Ce"]}, {"id": "1-20", "fr": "je", "ipa": "[ʒə]", "pos": "pron.pers.", "zh": "我", "ex": [["Je m'appelle Paul.", "我叫保罗。"]], "note": "元音或哑音 h 前省音为 j'。", "lesson": 1, "forms": null, "cloze": ["___ m'appelle Paul.", "je"]}, {"id": "1-21", "fr": "te", "ipa": "[tə]", "pos": "pron.pers.", "zh": "你", "ex": [["Je te présente Marie.", "我给你介绍玛丽。"]], "note": "直接/间接宾语代词。", "lesson": 1, "forms": null, "cloze": ["Je ___ présente Marie.", "te"]}, {"id": "1-22", "fr": "présenter", "ipa": "[prezɑ̃te]", "pos": "v.t.", "zh": "介绍", "ex": [["Je présente mon ami à Marie.", "我把我的朋友介绍给玛丽。"]], "note": "第一组动词；présenter qn à qn 把某人介绍给某人。", "lesson": 1, "forms": null, "cloze": ["Je ___ mon ami à Marie.", "présente"]}, {"id": "1-23", "fr": "se présenter", "ipa": "", "pos": "v.pr.", "zh": "自我介绍", "ex": [["Je me présente : je m'appelle Li Ming.", "我来自我介绍：我叫李明。"]], "note": "代动词；se 随主语变化 me/te/se/nous/vous/se。", "lesson": 1, "forms": null, "cloze": ["Je me ___ : je m'appelle Li Ming.", "présente"]}, {"id": "1-24", "fr": "elle", "ipa": "[ɛl]", "pos": "pron.pers.", "zh": "她", "ex": [["Elle est ingénieur.", "她是工程师。"]], "note": "第三人称单数阴性主语代词。", "lesson": 1, "forms": null, "cloze": ["___ est ingénieur.", "elle"]}, {"id": "1-25", "fr": "ingénieur", "ipa": "[ɛ̃ʒenjœr]", "pos": "n.m.", "zh": "工程师", "ex": [["Mon frère est ingénieur.", "我哥哥是工程师。"]], "note": "表示职业、身份时通常不加冠词。", "lesson": 1, "forms": null, "cloze": ["Mon frère est ___.", "ingénieur"]}, {"id": "1-26", "fr": "enchanté, e", "ipa": "[ɑ̃ʃɑ̃te]", "pos": "adj.", "zh": "非常高兴的", "ex": [["Enchanté de faire votre connaissance !", "很高兴认识您！"]], "note": "阴性形式 enchantée；常见于初次见面问候。", "forms": ["enchanté", "enchantée"], "lesson": 1, "cloze": ["___ de faire votre connaissance !", "enchanté"]}, {"id": "1-27", "fr": "appeler", "ipa": "[aple]", "pos": "v.t.", "zh": "呼唤，叫", "ex": [["J'appelle mon ami.", "我叫我的朋友。"]], "note": "变位 j'appelle, tu appelles, il appelle, nous appelons（注意双写 l）。", "lesson": 1, "forms": null, "cloze": ["J'___ mon ami.", "appelle"]}, {"id": "1-28", "fr": "s'appeler", "ipa": "", "pos": "v.pr.", "zh": "名叫", "ex": [["Je m'appelle Sophie.", "我叫索菲。"]], "note": "je m'appelle, tu t'appelles, il s'appelle, nous nous appelons。", "lesson": 1, "forms": null, "cloze": ["Je m'___ Sophie.", "appelle"]}, {"id": "1-29", "fr": "professeur", "ipa": "[profɛsœr]", "pos": "n.m.", "zh": "教师；教授", "ex": [["Madame Martin est professeur.", "马丁夫人是老师。"]], "note": "也可指女教师（une professeur）。", "lesson": 1, "forms": null, "cloze": ["Madame Martin est ___.", "professeur"]}, {"id": "1-30", "fr": "prof", "ipa": "[prɔf]", "pos": "n.", "zh": "（professeur 的缩写形式）", "ex": [["Notre prof de français est sympa.", "我们的法语老师很和蔼。"]], "note": "口语缩写形式。", "lesson": 1, "forms": null, "cloze": ["Notre ___ de français est sympa.", "prof"]}, {"id": "1-31", "fr": "à", "ipa": "[a]", "pos": "prép.", "zh": "在……；去……", "ex": [["Je vais à Paris.", "我去巴黎。"]], "note": "à + le → au，à + les → aux。", "lesson": 1, "forms": null, "cloze": ["Je vais ___ Paris.", "à"]}, {"id": "1-32", "fr": "école", "ipa": "[ekɔl]", "pos": "n.f.", "zh": "学校", "ex": [["Les enfants vont à l'école.", "孩子们去上学。"]], "note": "阴性名词；aller à l'école 上学。", "lesson": 1, "forms": null, "cloze": ["Les enfants vont à l'___.", "école"]}, {"id": "1-33", "fr": "déjà", "ipa": "[deʒa]", "pos": "adv.", "zh": "已经", "ex": [["Il est déjà midi.", "已经中午了。"]], "note": "时间副词。", "lesson": 1, "forms": null, "cloze": ["Il est ___ midi.", "déjà"]}, {"id": "1-34", "fr": "oui", "ipa": "[wi]", "pos": "adv.", "zh": "是，是的", "ex": [["— Tu es chinois ? — Oui.", "——你是中国人吗？——是的。"]], "note": "肯定回答；反义词 non。", "lesson": 1, "forms": null, "cloze": ["— Tu es chinois ? — ___.", "oui"]}, {"id": "1-35", "fr": "an", "ipa": "[ɑ̃]", "pos": "n.m.", "zh": "岁；年", "ex": [["J'ai dix-huit ans.", "我十八岁。"]], "note": "表示年龄用 avoir + 数词 + ans。", "lesson": 1, "forms": null, "cloze": ["J'ai dix-huit ___.", "ans"]}, {"id": "1-36", "fr": "aimer", "ipa": "[e(ɛ)me]", "pos": "v.t.", "zh": "喜欢，热爱", "ex": [["J'aime le français.", "我喜欢法语。"]], "note": "变位 j'aime, tu aimes, il aime, nous aimons。", "lesson": 1, "forms": null, "cloze": ["J'___ le français.", "aime"]}, {"id": "1-37", "fr": "habiter", "ipa": "[abite]", "pos": "v.t./v.i.", "zh": "居住，住在", "ex": [["J'habite à Beijing.", "我住在北京。"]], "note": "habiter + 地点（à / en / dans）。", "lesson": 1, "forms": null, "cloze": ["J'___ à Beijing.", "habite"]}, {"id": "1-38", "fr": "où", "ipa": "[u]", "pos": "adv.interr.", "zh": "在……地方", "ex": [["Où habites-tu ?", "你住在哪里？"]], "note": "疑问副词，询问地点。", "lesson": 1, "forms": null, "cloze": ["___ habites-tu ?", "où"]}, {"id": "1-39", "fr": "nous", "ipa": "[nu]", "pos": "pron.pers.", "zh": "我们", "ex": [["Nous sommes étudiants.", "我们是大学生。"]], "note": "第一人称复数主语代词。", "lesson": 1, "forms": null, "cloze": ["___ sommes étudiants.", "nous"]}, {"id": "1-40", "fr": "rue", "ipa": "[ry]", "pos": "n.f.", "zh": "街，马路", "ex": [["J'habite rue de la Paix.", "我住在和平街。"]], "note": "阴性名词；表示“住在某街”可不用介词。", "lesson": 1, "forms": null, "cloze": ["J'habite ___ de la Paix.", "rue"]}, {"id": "1-41", "fr": "fête", "ipa": "[fɛt]", "pos": "n.f.", "zh": "节日；庆祝会，聚会", "ex": [["Bonne fête !", "节日快乐！"]], "note": "阴性名词。", "lesson": 1, "forms": null, "cloze": ["Bonne ___ !", "fête"]}, {"id": "2-01", "fr": "dimanche", "ipa": "[dimɑ̃]", "pos": "n.m.", "zh": "星期日", "ex": [["Dimanche, je ne travaille pas.", "星期日我不上班。"]], "note": "星期名词；法语星期不用大写（句首除外）。", "lesson": 2, "forms": null, "cloze": ["___, je ne travaille pas.", "dimanche"]}, {"id": "2-02", "fr": "allô", "ipa": "[alo]", "pos": "interj.", "zh": "喂（电话用语）", "ex": [["Allô ? C'est Marie.", "喂？我是玛丽。"]], "note": "接电话时的用语。", "lesson": 2, "forms": null, "cloze": ["___ ? C'est Marie.", "allô"]}, {"id": "2-03", "fr": "être", "ipa": "[ɛtr]", "pos": "v.i.", "zh": "是；在", "ex": [["Je suis étudiant.", "我是大学生。"]], "note": "不规则动词；je suis, tu es, il est, nous sommes, vous êtes, ils sont。", "lesson": 2, "forms": null, "cloze": ["Je ___ étudiant.", "suis"]}, {"id": "2-04", "fr": "on", "ipa": "[ɔ̃]", "pos": "pron.indéf.", "zh": "人们", "ex": [["On va au cinéma ?", "（咱们）去看电影吗？"]], "note": "泛指代词，口语中常代替 nous。", "lesson": 2, "forms": null, "cloze": ["___ va au cinéma ?", "on"]}, {"id": "2-05", "fr": "cinéma", "ipa": "[sinema]", "pos": "n.m.", "zh": "电影院", "ex": [["Nous allons au cinéma.", "我们去看电影。"]], "note": "aller au cinéma 去看电影。", "lesson": 2, "forms": null, "cloze": ["Nous allons au ___.", "cinéma"]}, {"id": "2-06", "fr": "alors", "ipa": "[alɔr]", "pos": "adv.", "zh": "那么；当时", "ex": [["Alors, on y va ?", "那么，我们走吧？"]], "note": "表示“那么、当时”。", "lesson": 2, "forms": null, "cloze": ["___, on y va ?", "alors"]}, {"id": "2-07", "fr": "heure", "ipa": "[œr]", "pos": "n.f.", "zh": "小时，钟点", "ex": [["Quelle heure est-il ?", "现在几点了？"]], "note": "阴性名词；注意 h 为哑音，une heure。", "lesson": 2, "forms": null, "cloze": ["Quelle ___ est-il ?", "heure"]}, {"id": "2-08", "fr": "devant", "ipa": "[dəvɑ̃]", "pos": "prép.", "zh": "在……前面", "ex": [["Il attend devant l'école.", "他在学校前面等。"]], "note": "介词，后接名词或代词。", "lesson": 2, "forms": null, "cloze": ["Il attend ___ l'école.", "devant"]}, {"id": "2-09", "fr": "d'accord", "ipa": "[dakɔr]", "pos": "loc.adv.", "zh": "同意", "ex": [["— On mange ensemble ? — D'accord !", "——我们一起吃饭吧？——好的！"]], "note": "表示同意、赞成。", "lesson": 2, "forms": null, "cloze": ["— On mange ensemble ? — ___ !", "d'accord"]}, {"id": "2-10", "fr": "ah", "ipa": "[a]", "pos": "interj.", "zh": "啊！唉！", "ex": [["Ah ! C'est toi !", "啊！是你呀！"]], "note": "感叹词。", "lesson": 2, "forms": null, "cloze": ["___ ! C'est toi !", "ah"]}, {"id": "2-11", "fr": "midi", "ipa": "[midi]", "pos": "n.m.", "zh": "中午", "ex": [["Il est midi.", "现在是中午十二点。"]], "note": "阳性名词，通常不加冠词。", "lesson": 2, "forms": null, "cloze": ["Il est ___.", "midi"]}, {"id": "2-12", "fr": "manger", "ipa": "[mɑ̃ʒe]", "pos": "v.t./v.i.", "zh": "吃，吃饭", "ex": [["Nous mangeons à midi.", "我们中午吃饭。"]], "note": "变位 je mange, nous mangeons（注意 -geons 保持 [ʒ] 音）。", "lesson": 2, "forms": null, "cloze": ["Nous ___ à midi.", "mangeons"]}, {"id": "2-13", "fr": "avec", "ipa": "[avɛk]", "pos": "prép.", "zh": "和……一起；和，与", "ex": [["Je vais au cinéma avec mon ami.", "我和朋友一起去看电影。"]], "note": "介词，表示伴随。", "lesson": 2, "forms": null, "cloze": ["Je vais au cinéma ___ mon ami.", "avec"]}, {"id": "2-14", "fr": "mais", "ipa": "[mɛ]", "pos": "conj.", "zh": "可是，但是", "ex": [["Il est petit, mais fort.", "他个子小，但很强壮。"]], "note": "转折连词。", "lesson": 2, "forms": null, "cloze": ["Il est petit, ___ fort.", "mais"]}, {"id": "2-15", "fr": "cours", "ipa": "[kur]", "pos": "n.m.", "zh": "课，课程", "ex": [["J'ai un cours de français.", "我有一节法语课。"]], "note": "阳性名词，词尾 s 不发音。", "lesson": 2, "forms": null, "cloze": ["J'ai un ___ de français.", "cours"]}, {"id": "2-16", "fr": "bon, bonne", "ipa": "[bɔ̃, bɔn]", "pos": "adj.", "zh": "好的", "ex": [["C'est une bonne idée.", "这是个好主意。"]], "note": "阳性 bon，阴性 bonne；置于名词前。", "forms": ["bon", "bonne"], "lesson": 2, "cloze": ["C'est une ___ idée.", "bonne"]}, {"id": "2-17", "fr": "autre", "ipa": "[otr]", "pos": "adj.indéf.", "zh": "另外的，其他的", "ex": [["J'ai un autre cours.", "我还有另一节课。"]], "note": "形容词，阴阳性同形，复数 autres。", "lesson": 2, "forms": null, "cloze": ["J'ai un ___ cours.", "autre"]}, {"id": "2-18", "fr": "autre", "ipa": "[otr]", "pos": "pron.indéf.", "zh": "其他人，其他事物", "ex": [["Les autres arrivent.", "其他人到了。"]], "note": "代词，复数 les autres 其他人。", "lesson": 2, "forms": null, "cloze": ["Les ___ arrivent.", "autres"]}, {"id": "2-19", "fr": "fois", "ipa": "[fwa]", "pos": "n.f.", "zh": "次，回", "ex": [["Je vais à Paris deux fois par an.", "我一年去巴黎两次。"]], "note": "阴性名词；une fois 一次。", "lesson": 2, "forms": null, "cloze": ["Je vais à Paris deux ___ par an.", "fois"]}, {"id": "2-20", "fr": "peut-être", "ipa": "[pœtɛtr]", "pos": "adv.", "zh": "可能，也许", "ex": [["Il est peut-être en retard.", "他也许迟到了。"]], "note": "副词；peut-être que + 从句。", "lesson": 2, "forms": null, "cloze": ["Il est ___ en retard.", "peut-être"]}, {"id": "2-21", "fr": "espérer", "ipa": "[ɛspere]", "pos": "v.t.", "zh": "希望，期望", "ex": [["J'espère te voir bientôt.", "我希望很快见到你。"]], "note": "变位 j'espère, tu espères, il espère, nous espérons。", "lesson": 2, "forms": null, "cloze": ["J'___ te voir bientôt.", "espère"]}, {"id": "2-22", "fr": "quel, quelle", "ipa": "[kɛl]", "pos": "adj.interr.", "zh": "什么样的", "ex": [["Quelle heure est-il ?", "现在几点了？"]], "note": "阳性 quel，阴性 quelle；复数 quels/quelles。", "forms": ["quel", "quelle"], "lesson": 2, "cloze": ["___ heure est-il ?", "quelle"]}, {"id": "2-23", "fr": "il", "ipa": "[il]", "pos": "pron.pers.", "zh": "他，它", "ex": [["Il est professeur.", "他是老师。"]], "note": "第三人称单数阳性主语代词。", "lesson": 2, "forms": null, "cloze": ["___ est professeur.", "il"]}, {"id": "2-24", "fr": "en", "ipa": "[ɑ̃]", "pos": "prép.", "zh": "在……（指地点，时间，状态）", "ex": [["Je vais en France.", "我去法国。"]], "note": "用于阴性国名、元音开头国名前；en été 在夏天。", "lesson": 2, "forms": null, "cloze": ["Je vais ___ France.", "en"]}, {"id": "2-25", "fr": "retard", "ipa": "[rətar]", "pos": "n.m.", "zh": "迟到", "ex": [["Je suis en retard.", "我迟到了。"]], "note": "être en retard 迟到。", "lesson": 2, "forms": null, "cloze": ["Je suis en ___.", "retard"]}, {"id": "2-26", "fr": "peu", "ipa": "[pø]", "pos": "adv.", "zh": "少，不多", "ex": [["Il parle peu.", "他话不多。"]], "note": "副词，表示程度轻微。", "lesson": 2, "forms": null, "cloze": ["Il parle ___.", "peu"]}, {"id": "2-27", "fr": "un peu", "ipa": "", "pos": "", "zh": "一点儿", "ex": [["Je suis un peu fatigué.", "我有点累。"]], "note": "un peu de + 名词；un peu 修饰动词、形容词。", "lesson": 2, "forms": null, "cloze": ["Je suis ___ fatigué.", "un peu"]}, {"id": "2-28", "fr": "vite", "ipa": "[vit]", "pos": "adv.", "zh": "快，立刻", "ex": [["Dépêche-toi, vite !", "快点，赶快！"]], "note": "副词，表示速度。", "lesson": 2, "forms": null, "cloze": ["Dépêche-toi, ___ !", "vite"]}, {"id": "2-29", "fr": "au revoir", "ipa": "[o(ə)rəvwar]", "pos": "n.m.", "zh": "再见", "ex": [["Au revoir, monsieur !", "先生，再见！"]], "note": "告别用语。", "lesson": 2, "forms": null, "cloze": ["___, monsieur !", "au revoir"]}, {"id": "2-30", "fr": "demi, e", "ipa": "[dəmi]", "pos": "adj.", "zh": "一半的", "ex": [["Il est deux heures et demie.", "现在是两点半。"]], "note": "置于名词后：une heure et demie；置于名词前不变：une demi-heure。", "forms": ["demi", "demie"], "lesson": 2, "cloze": ["Il est deux heures et ___.", "demie"]}, {"id": "2-31", "fr": "désolé, e", "ipa": "[dezɔle]", "pos": "adj.", "zh": "抱歉的，遗憾的", "ex": [["Je suis désolé.", "我很抱歉。"]], "note": "阴性 désolée；主语为阴性时配合。", "forms": ["désolé", "désolée"], "lesson": 2, "cloze": ["Je suis ___.", "désolé"]}, {"id": "2-32", "fr": "ne... pas", "ipa": "[nə-pa]", "pos": "adv.", "zh": "不，没有", "ex": [["Je ne mange pas de viande.", "我不吃肉。"]], "note": "否定结构，ne...pas 环绕变位动词；否定时部分冠词变为 de。", "lesson": 2, "forms": null, "cloze": ["Je ne mange ___ de viande.", "pas"]}, {"id": "2-33", "fr": "grave", "ipa": "[grav]", "pos": "adj.", "zh": "严重的；严肃的", "ex": [["Ce n'est pas grave.", "这不要紧；没关系。"]], "note": "形容词，阴阳性同形。", "lesson": 2, "forms": null, "cloze": ["Ce n'est pas ___.", "grave"]}, {"id": "2-34", "fr": "pardon", "ipa": "[pardɔ̃]", "pos": "n.m.", "zh": "请原谅，对不起", "ex": [["Pardon, monsieur !", "对不起，先生！"]], "note": "道歉或请求原谅的用语。", "lesson": 2, "forms": null, "cloze": ["___, monsieur !", "pardon"]}, {"id": "2-35", "fr": "moins", "ipa": "[mwɛ̃]", "pos": "prép.", "zh": "差，缺", "ex": [["Il est trois heures moins dix.", "现在是三点差十分。"]], "note": "表示“差、缺”；也可作副词“更少”。", "lesson": 2, "forms": null, "cloze": ["Il est trois heures ___ dix.", "moins"]}, {"id": "2-36", "fr": "attention", "ipa": "[atɑ̃sjɔ̃]", "pos": "n.f.", "zh": "注意，小心", "ex": [["Attention à la voiture !", "小心汽车！"]], "note": "faire attention à 注意。", "lesson": 2, "forms": null, "cloze": ["___ à la voiture !", "attention"]}, {"id": "2-37", "fr": "voiture", "ipa": "[vwatyr]", "pos": "n.f.", "zh": "汽车，轿车", "ex": [["Ma voiture est devant la maison.", "我的汽车在房子前面。"]], "note": "阴性名词。", "lesson": 2, "forms": null, "cloze": ["Ma ___ est devant la maison.", "voiture"]}, {"id": "3-01", "fr": "avenue", "ipa": "[avny]", "pos": "n.f.", "zh": "林荫大道", "ex": [["Il habite avenue de la Liberté.", "他住在自由大道。"]], "note": "阴性名词。", "lesson": 3, "forms": null, "cloze": ["Il habite ___ de la Liberté.", "avenue"]}, {"id": "3-02", "fr": "de", "ipa": "[də]", "pos": "prép.", "zh": "……的（表示从属关系）", "ex": [["C'est le livre de Paul.", "这是保罗的书。"]], "note": "de + le → du，de + les → des；元音前省音 d'。", "lesson": 3, "forms": null, "cloze": ["C'est le livre ___ Paul.", "de"]}, {"id": "3-03", "fr": "excuser", "ipa": "[ɛkskyze]", "pos": "v.t.", "zh": "原谅，宽恕", "ex": [["Excusez-moi !", "请原谅我！对不起！"]], "note": "excusez-moi 是常用致歉用语。", "lesson": 3, "forms": null, "cloze": ["___-moi !", "Excusez"]}, {"id": "3-04", "fr": "place", "ipa": "[plas]", "pos": "n.f.", "zh": "广场；地方", "ex": [["La place est au centre de la ville.", "广场在市中心。"]], "note": "阴性名词。", "lesson": 3, "forms": null, "cloze": ["La ___ est au centre de la ville.", "place"]}, {"id": "3-05", "fr": "aller", "ipa": "[ale]", "pos": "v.i.", "zh": "去", "ex": [["Je vais à l'école.", "我去学校。"]], "note": "不规则；je vais, tu vas, il va, nous allons, vous allez, ils vont。", "lesson": 3, "forms": null, "cloze": ["Je ___ à l'école.", "vais"]}, {"id": "3-06", "fr": "tout", "ipa": "[tu]", "pos": "adj.", "zh": "全部的", "ex": [["Il travaille tout le jour.", "他整天工作。"]], "note": "阳性 tout，阴性 toute，复数 tous/toutes。", "lesson": 3, "forms": null, "cloze": ["Il travaille ___ le jour.", "tout"]}, {"id": "3-07", "fr": "tout", "ipa": "[tu]", "pos": "adv.", "zh": "完全地", "ex": [["Il est tout content.", "他十分高兴。"]], "note": "副词，在阴性辅音形容词前需配合（toute contente）。", "lesson": 3, "forms": null, "cloze": ["Il est ___ content.", "tout"]}, {"id": "3-08", "fr": "droit", "ipa": "[drwa]", "pos": "adv.", "zh": "笔直地", "ex": [["Allez tout droit !", "一直往前走！"]], "note": "副词，tout droit 一直向前。", "lesson": 3, "forms": null, "cloze": ["Allez tout ___ !", "droit"]}, {"id": "3-09", "fr": "puis", "ipa": "[pɥi]", "pos": "adv.", "zh": "然后", "ex": [["Tournez à gauche, puis à droite.", "向左拐，然后向右拐。"]], "note": "表示先后顺序。", "lesson": 3, "forms": null, "cloze": ["Tournez à gauche, ___ à droite.", "puis"]}, {"id": "3-10", "fr": "prendre", "ipa": "[prɑ̃dr]", "pos": "v.t.", "zh": "走（道路）；拿；乘（车、船等）", "ex": [["Prenez la première rue à gauche.", "走左边第一条街。"]], "note": "变位 je prends, nous prenons, ils prennent（prendre le bus 乘公交）。", "lesson": 3, "forms": null, "cloze": ["___ la première rue à gauche.", "Prenez"]}, {"id": "3-11", "fr": "premier, première", "ipa": "[prəmje, ɛr]", "pos": "adj.", "zh": "第一的", "ex": [["C'est la première rue à droite.", "这是右边第一条街。"]], "note": "阳性 premier，阴性 première；置于名词前。", "forms": ["premier", "première"], "lesson": 3, "cloze": ["C'est la ___ rue à droite.", "première"]}, {"id": "3-12", "fr": "premier, première", "ipa": "", "pos": "n.", "zh": "第一个", "ex": [["Il est le premier de la classe.", "他是班里第一名。"]], "note": "名词，阴性 la première。", "forms": ["premier", "première"], "lesson": 3, "cloze": ["Il est le ___ de la classe.", "premier"]}, {"id": "3-13", "fr": "gauche", "ipa": "[goʃ]", "pos": "adj.", "zh": "左的，左边的", "ex": [["Prenez la rue gauche.", "走左边的那条街。"]], "note": "形容词，阴阳性同形。", "lesson": 3, "forms": null, "cloze": ["Prenez la rue ___.", "gauche"]}, {"id": "3-14", "fr": "gauche", "ipa": "[goʃ]", "pos": "n.f.", "zh": "左，左边", "ex": [["Tournez à gauche.", "向左拐。"]], "note": "à gauche 向左、在左边。", "lesson": 3, "forms": null, "cloze": ["Tournez à ___.", "gauche"]}, {"id": "3-15", "fr": "beaucoup", "ipa": "[boku]", "pos": "adv.", "zh": "很，非常", "ex": [["Merci beaucoup !", "非常感谢！"]], "note": "beaucoup de + 名词；beaucoup 修饰动词。", "lesson": 3, "forms": null, "cloze": ["Merci ___ !", "beaucoup"]}, {"id": "3-16", "fr": "ici", "ipa": "[isi]", "pos": "adv.", "zh": "这儿，这里", "ex": [["Venez ici, s'il vous plaît.", "请到这儿来。"]], "note": "地点副词；反义词 là。", "lesson": 3, "forms": null, "cloze": ["Venez ___, s'il vous plaît.", "ici"]}, {"id": "3-17", "fr": "près", "ipa": "[prɛ]", "pos": "adv.", "zh": "近，附近", "ex": [["La gare est tout près.", "火车站很近。"]], "note": "副词，表示距离近。", "lesson": 3, "forms": null, "cloze": ["La gare est tout ___.", "près"]}, {"id": "3-18", "fr": "près de", "ipa": "", "pos": "", "zh": "靠近", "ex": [["L'école est près de la poste.", "学校在邮局附近。"]], "note": "près de + 名词，表示“在……附近”。", "lesson": 3, "forms": null, "cloze": ["L'école est ___ la poste.", "près de"]}, {"id": "3-19", "fr": "que", "ipa": "[kə]", "pos": "pron.interr.", "zh": "什么", "ex": [["Qu'est-ce que c'est ?", "这是什么？"]], "note": "que + est-ce 构成疑问；元音前省音 qu'。", "lesson": 3, "forms": null, "cloze": ["Qu'est-ce ___ c'est ?", "que"]}, {"id": "3-20", "fr": "tourner", "ipa": "[turne]", "pos": "v.i.", "zh": "拐弯，转向", "ex": [["Tournez à droite !", "向右拐！"]], "note": "第一组动词；tourner à gauche/droite 向左/右拐。", "lesson": 3, "forms": null, "cloze": ["___ à droite !", "Tournez"]}, {"id": "3-21", "fr": "droite", "ipa": "[drwat]", "pos": "adj.", "zh": "右的，右边的", "ex": [["Prenez la rue droite.", "走右边的那条街。"]], "note": "形容词，阴阳性同形。", "lesson": 3, "forms": null, "cloze": ["Prenez la rue ___.", "droite"]}, {"id": "3-22", "fr": "droite", "ipa": "[drwat]", "pos": "n.f.", "zh": "右，右边", "ex": [["La banque est à droite.", "银行在右边。"]], "note": "à droite 向右、在右边。", "lesson": 3, "forms": null, "cloze": ["La banque est à ___.", "droite"]}, {"id": "3-23", "fr": "loin", "ipa": "[lwɛ̃]", "pos": "adv.", "zh": "远", "ex": [["C'est loin d'ici ?", "离这儿远吗？"]], "note": "loin de 远离……。", "lesson": 3, "forms": null, "cloze": ["C'est ___ d'ici ?", "loin"]}, {"id": "3-24", "fr": "bus", "ipa": "[bys]", "pos": "n.m.", "zh": "（autobus 的缩写）公共汽车", "ex": [["Je prends le bus.", "我乘公交车。"]], "note": "阳性名词；prendre le bus 乘公交。", "lesson": 3, "forms": null, "cloze": ["Je prends le ___.", "bus"]}, {"id": "3-25", "fr": "ou", "ipa": "[u]", "pos": "conj.", "zh": "或者", "ex": [["Tu préfères le thé ou le café ?", "你喜欢茶还是咖啡？"]], "note": "选择连词；注意与 où（哪里）区分。", "lesson": 3, "forms": null, "cloze": ["Tu préfères le thé ___ le café ?", "ou"]}, {"id": "3-26", "fr": "pied", "ipa": "[pje]", "pos": "n.m.", "zh": "脚", "ex": [["J'y vais à pied.", "我步行去。"]], "note": "à pied 步行。", "lesson": 3, "forms": null, "cloze": ["J'y vais à ___.", "pied"]}, {"id": "3-27", "fr": "minute", "ipa": "[minyt]", "pos": "n.f.", "zh": "分，分钟", "ex": [["C'est à cinq minutes d'ici.", "离这儿五分钟。"]], "note": "阴性名词。", "lesson": 3, "forms": null, "cloze": ["C'est à cinq ___ d'ici.", "minutes"]}, {"id": "3-28", "fr": "libre", "ipa": "[libr]", "pos": "adj.", "zh": "有空的；自由的", "ex": [["Es-tu libre ce soir ?", "你今晚有空吗？"]], "note": "形容词，阴阳性同形。", "lesson": 3, "forms": null, "cloze": ["Es-tu ___ ce soir ?", "libre"]}, {"id": "3-29", "fr": "demain", "ipa": "[dəmɛ̃]", "pos": "adv./n.m.", "zh": "明天", "ex": [["À demain !", "明天见！"]], "note": "时间副词，也可作名词。", "lesson": 3, "forms": null, "cloze": ["À ___ !", "demain"]}, {"id": "3-30", "fr": "devoir", "ipa": "[dəvwar]", "pos": "v.t.", "zh": "应该，必须", "ex": [["Je dois partir maintenant.", "我现在必须走了。"]], "note": "变位 je dois, tu dois, il doit, nous devons, ils doivent。", "lesson": 3, "forms": null, "cloze": ["Je ___ partir maintenant.", "dois"]}, {"id": "3-31", "fr": "devoir", "ipa": "[dəvwar]", "pos": "n.m.pl.", "zh": "作业", "ex": [["Je fais mes devoirs.", "我做作业。"]], "note": "名词，常用复数 les devoirs 作业。", "lesson": 3, "forms": null, "cloze": ["Je fais mes ___.", "devoirs"]}, {"id": "3-32", "fr": "maintenant", "ipa": "[mɛ̃tnɑ̃]", "pos": "adv.", "zh": "现在", "ex": [["Maintenant, il est libre.", "现在他有空。"]], "note": "时间副词。", "lesson": 3, "forms": null, "cloze": ["___, il est libre.", "maintenant"]}, {"id": "3-33", "fr": "concert", "ipa": "[kɔ̃sɛr]", "pos": "n.m.", "zh": "音乐会", "ex": [["Nous allons au concert ce soir.", "我们今晚去听音乐会。"]], "note": "阳性名词。", "lesson": 3, "forms": null, "cloze": ["Nous allons au ___ ce soir.", "concert"]}, {"id": "3-34", "fr": "soir", "ipa": "[swar]", "pos": "n.m.", "zh": "晚上", "ex": [["Bonsoir !", "晚上好！"]], "note": "阳性名词；ce soir 今晚。", "lesson": 3, "forms": null, "cloze": ["Nous allons au concert ce ___.", "soir"]}, {"id": "3-35", "fr": "vouloir", "ipa": "[vulwar]", "pos": "v.t.", "zh": "想；愿意", "ex": [["Je veux aller au concert.", "我想去听音乐会。"]], "note": "变位 je veux, tu veux, il veut, nous voulons, ils veulent。", "lesson": 3, "forms": null, "cloze": ["Je ___ aller au concert.", "veux"]}, {"id": "3-36", "fr": "partir", "ipa": "[partir]", "pos": "v.i.", "zh": "动身，出发", "ex": [["Je pars demain matin.", "我明天早上出发。"]], "note": "变位 je pars, tu pars, il part, nous partons。", "lesson": 3, "forms": null, "cloze": ["Je ___ demain matin.", "pars"]}, {"id": "3-37", "fr": "avoir", "ipa": "[avwar]", "pos": "v.t.", "zh": "有", "ex": [["J'ai un rendez-vous.", "我有一个约会。"]], "note": "变位 j'ai, tu as, il a, nous avons, vous avez, ils ont。", "lesson": 3, "forms": null, "cloze": ["J'___ un rendez-vous.", "ai"]}, {"id": "3-38", "fr": "rendez-vous", "ipa": "[rɑ̃devu]", "pos": "n.m.", "zh": "约会", "ex": [["J'ai rendez-vous à trois heures.", "我三点有个约会。"]], "note": "阳性名词，复数不变（des rendez-vous）。", "lesson": 3, "forms": null, "cloze": ["J'ai ___ à trois heures.", "rendez-vous"]}, {"id": "3-39", "fr": "mon", "ipa": "[mɔ̃]", "pos": "adj.poss.", "zh": "我的", "ex": [["C'est mon ami.", "这是我的朋友。"]], "note": "单数阳性物主形容词；阴性 ma，复数 mes。", "lesson": 3, "forms": null, "cloze": ["C'est ___ ami.", "mon"]}, {"id": "3-40", "fr": "ce (cet), cette, ces", "ipa": "[sə, sɛt, se]", "pos": "adj.dém.", "zh": "这，这个；这些", "ex": [["Cette rue est longue.", "这条街很长。"]], "note": "阳性 ce（元音/哑音 h 前 cet），阴性 cette，复数 ces。", "forms": ["ce", "cet", "cette", "ces"], "lesson": 3, "cloze": ["___ rue est longue.", "cette"]}, {"id": "3-41", "fr": "après-midi", "ipa": "[aprɛmidi]", "pos": "n.m./n.f.inv.", "zh": "下午", "ex": [["Cet après-midi, je suis libre.", "今天下午我有空。"]], "note": "阴阳性均可，复数不变。", "lesson": 3, "forms": null, "cloze": ["Cet ___, je suis libre.", "après-midi"]}, {"id": "3-42", "fr": "aujourd'hui", "ipa": "[oʒurdɥi]", "pos": "adv./n.m.", "zh": "今天", "ex": [["Aujourd'hui, il fait beau.", "今天天气很好。"]], "note": "时间副词。", "lesson": 3, "forms": null, "cloze": ["___, il fait beau.", "aujourd'hui"]}, {"id": "3-43", "fr": "occupé, e", "ipa": "[ɔkype]", "pos": "adj.", "zh": "忙的", "ex": [["Je suis très occupé.", "我很忙。"]], "note": "阴性 occupée。", "forms": ["occupé", "occupée"], "lesson": 3, "cloze": ["Je suis très ___.", "occupé"]}, {"id": "4-01", "fr": "secrétaire", "ipa": "[səkretɛr]", "pos": "n.", "zh": "秘书", "ex": [["Elle est secrétaire.", "她是秘书。"]], "note": "阴阳性同形（un/une secrétaire）。", "lesson": 4, "forms": null, "cloze": ["Elle est ___.", "secrétaire"]}, {"id": "4-02", "fr": "étudiant, e", "ipa": "[etydjɑ̃, ɑ̃t]", "pos": "n.", "zh": "大学生", "ex": [["Je suis étudiant.", "我是大学生。"]], "note": "阳性 étudiant，阴性 étudiante。", "forms": ["étudiant", "étudiante"], "lesson": 4, "cloze": ["Je suis ___.", "étudiant"]}, {"id": "4-03", "fr": "dans", "ipa": "[dɑ̃]", "pos": "prép.", "zh": "在……里；在……之后", "ex": [["Le livre est dans le sac.", "书在包里。"]], "note": "表示空间或时间（dans une heure 一小时之后）。", "lesson": 4, "forms": null, "cloze": ["Le livre est ___ le sac.", "dans"]}, {"id": "4-04", "fr": "département", "ipa": "[departəmɑ̃]", "pos": "n.m.", "zh": "系", "ex": [["Il travaille dans le département de français.", "他在法语系工作。"]], "note": "阳性名词。", "lesson": 4, "forms": null, "cloze": ["Il travaille dans le ___ de français.", "département"]}, {"id": "4-05", "fr": "chinois, e", "ipa": "[ʃinwa]", "pos": "adj.", "zh": "中国的，中文的", "ex": [["C'est un restaurant chinois.", "这是一家中餐馆。"]], "note": "阳性 chinois，阴性 chinoise。", "forms": ["chinois", "chinoise"], "lesson": 4, "cloze": ["C'est un restaurant ___.", "chinois"]}, {"id": "4-06", "fr": "chinois", "ipa": "[ʃinwa]", "pos": "n.m.", "zh": "中文，汉语", "ex": [["J'apprends le chinois.", "我学汉语。"]], "note": "语言名词，阳性，前加定冠词 le。", "lesson": 4, "forms": null, "cloze": ["J'apprends le ___.", "chinois"]}, {"id": "4-07", "fr": "Chinois, e", "ipa": "[ʃinwa]", "pos": "n.", "zh": "中国人", "ex": [["Ce sont des Chinois.", "这些是中国人。"]], "note": "指国籍时大写：un Chinois, une Chinoise。", "forms": ["Chinois", "Chinoise"], "lesson": 4, "cloze": ["Ce sont des ___.", "Chinois"]}, {"id": "4-08", "fr": "année", "ipa": "[ane]", "pos": "n.f.", "zh": "年，年份", "ex": [["Bonne année !", "新年快乐！"]], "note": "阴性名词；指年份时用 année，指岁数用 an。", "lesson": 4, "forms": null, "cloze": ["Bonne ___ !", "année"]}, {"id": "4-09", "fr": "exact, e", "ipa": "[ɛgzakt]", "pos": "adj.", "zh": "正确的；确切的", "ex": [["C'est exact.", "这是正确的。"]], "note": "阴性 exacte。", "forms": ["exact", "exacte"], "lesson": 4, "cloze": ["C'est ___.", "exact"]}, {"id": "4-10", "fr": "faire", "ipa": "[fɛr]", "pos": "v.t.", "zh": "做；学习；从事；制造", "ex": [["Je fais mes devoirs.", "我做作业。"]], "note": "变位 je fais, tu fais, il fait, nous faisons, vous faites, ils font。", "lesson": 4, "forms": null, "cloze": ["Je ___ mes devoirs.", "fais"]}, {"id": "4-11", "fr": "stage", "ipa": "[staʒ]", "pos": "n.m.", "zh": "培训（期）；实习（期）", "ex": [["Je fais un stage en France.", "我在法国实习。"]], "note": "阳性名词。", "lesson": 4, "forms": null, "cloze": ["Je fais un ___ en France.", "stage"]}, {"id": "4-12", "fr": "été", "ipa": "[ete]", "pos": "n.m.", "zh": "夏天，夏季", "ex": [["En été, il fait chaud.", "夏天天气热。"]], "note": "阳性名词；en été 在夏天。", "lesson": 4, "forms": null, "cloze": ["En ___, il fait chaud.", "été"]}, {"id": "4-13", "fr": "intéressant, e", "ipa": "[ɛ̃terɛsɑ̃, ɑ̃t]", "pos": "adj.", "zh": "有趣的", "ex": [["Ce film est intéressant.", "这部电影很有趣。"]], "note": "阴性 intéressante。", "forms": ["intéressant", "intéressante"], "lesson": 4, "cloze": ["Ce film est ___.", "intéressant"]}, {"id": "4-14", "fr": "toujours", "ipa": "[tuʒur]", "pos": "adv.", "zh": "始终，总是", "ex": [["Il est toujours en retard.", "他总是迟到。"]], "note": "时间副词，也可表示“仍然”。", "lesson": 4, "forms": null, "cloze": ["Il est ___ en retard.", "toujours"]}, {"id": "4-15", "fr": "fac", "ipa": "[fak]", "pos": "n.f.", "zh": "学院，大学的系（faculté 的缩写）", "ex": [["Il étudie à la fac.", "他在大学学习。"]], "note": "faculté 的口语缩写。", "lesson": 4, "forms": null, "cloze": ["Il étudie à la ___.", "fac"]}, {"id": "4-16", "fr": "depuis", "ipa": "[dəpɥi]", "pos": "prép.", "zh": "自……以来", "ex": [["J'apprends le français depuis deux ans.", "我学法语两年了。"]], "note": "表示从过去持续到现在。", "lesson": 4, "forms": null, "cloze": ["J'apprends le français ___ deux ans.", "depuis"]}, {"id": "4-17", "fr": "longtemps", "ipa": "[lɔ̃tɑ̃]", "pos": "adv.", "zh": "长久地", "ex": [["Je t'attends depuis longtemps.", "我等你很久了。"]], "note": "时间副词。", "lesson": 4, "forms": null, "cloze": ["Je t'attends depuis ___.", "longtemps"]}, {"id": "4-18", "fr": "là", "ipa": "[la]", "pos": "adv.", "zh": "这儿，那儿", "ex": [["Il est là.", "他在那儿。"]], "note": "地点副词，可指这儿或那儿。", "lesson": 4, "forms": null, "cloze": ["Il est ___.", "là"]}, {"id": "4-19", "fr": "là-bas", "ipa": "[laba]", "pos": "", "zh": "那儿", "ex": [["Regarde là-bas !", "看那边！"]], "note": "指较远处。", "lesson": 4, "forms": null, "cloze": ["Regarde ___ !", "là-bas"]}, {"id": "4-20", "fr": "voir", "ipa": "[vwar]", "pos": "v.t.", "zh": "看见", "ex": [["Je vois un oiseau.", "我看见一只鸟。"]], "note": "变位 je vois, tu vois, il voit, nous voyons, ils voient。", "lesson": 4, "forms": null, "cloze": ["Je ___ un oiseau.", "vois"]}, {"id": "4-21", "fr": "ami, e", "ipa": "[ami]", "pos": "n.", "zh": "朋友", "ex": [["Paul est mon ami.", "保罗是我的朋友。"]], "note": "阳性 ami，阴性 amie。", "forms": ["ami", "amie"], "lesson": 4, "cloze": ["Paul est mon ___.", "ami"]}, {"id": "4-22", "fr": "ensemble", "ipa": "[ɑ̃sɑ̃bl]", "pos": "adv.", "zh": "一起，共同", "ex": [["Nous allons au cinéma ensemble.", "我们一起去电影院。"]], "note": "副词。", "lesson": 4, "forms": null, "cloze": ["Nous allons au cinéma ___.", "ensemble"]}, {"id": "4-23", "fr": "pouvoir", "ipa": "[puvwar]", "pos": "v.t.", "zh": "能，可以；能够", "ex": [["Je peux t'aider.", "我能帮你。"]], "note": "变位 je peux, tu peux, il peut, nous pouvons, ils peuvent。", "lesson": 4, "forms": null, "cloze": ["Je ___ t'aider.", "peux"]}, {"id": "4-24", "fr": "pouvoir", "ipa": "[puvwar]", "pos": "n.m.", "zh": "能力，力量", "ex": [["Il fait tout son possible.", "他尽他所能。"]], "note": "名词 le pouvoir 能力、权力。", "lesson": 4, "forms": null, "cloze": ["Il a le ___ de changer les choses.", "pouvoir"]}, {"id": "4-25", "fr": "donner", "ipa": "[dɔne]", "pos": "v.t.", "zh": "给", "ex": [["Je donne un livre à Paul.", "我给了保罗一本书。"]], "note": "donner qch à qn 把某物给某人。", "lesson": 4, "forms": null, "cloze": ["Je ___ un livre à Paul.", "donne"]}, {"id": "4-26", "fr": "ton", "ipa": "[tɔ̃]", "pos": "adj.poss.", "zh": "你的", "ex": [["C'est ton ami ?", "这是你的朋友吗？"]], "note": "单数阳性物主形容词；阴性 ta，复数 tes。", "lesson": 4, "forms": null, "cloze": ["C'est ___ ami ?", "ton"]}, {"id": "4-27", "fr": "numéro", "ipa": "[nymero]", "pos": "n.m.", "zh": "号，号码", "ex": [["Quel est ton numéro de téléphone ?", "你的电话号码是多少？"]], "note": "阳性名词。", "lesson": 4, "forms": null, "cloze": ["Quel est ton ___ de téléphone ?", "numéro"]}, {"id": "4-28", "fr": "téléphone", "ipa": "[telefɔn]", "pos": "n.m.", "zh": "电话；电话机", "ex": [["Je téléphone à Marie.", "我给玛丽打电话。"]], "note": "名词 téléphone；动词 téléphoner à qn。", "lesson": 4, "forms": null, "cloze": ["Je ___ à Marie.", "téléphone"]}, {"id": "4-29", "fr": "sûr, e", "ipa": "[syr]", "pos": "adj.", "zh": "确实的，确信的", "ex": [["J'en suis sûr.", "我对此很确定。"]], "note": "阴性 sûre；être sûr de 对……确定。", "forms": ["sûr", "sûre"], "lesson": 4, "cloze": ["J'en suis ___.", "sûr"]}, {"id": "4-30", "fr": "bien sûr", "ipa": "", "pos": "", "zh": "当然", "ex": [["— Tu viens ? — Bien sûr !", "——你来吗？——当然！"]], "note": "表示肯定、当然。", "lesson": 4, "forms": null, "cloze": ["— Tu viens ? — ___ !", "bien sûr"]}, {"id": "4-31", "fr": "portable", "ipa": "[pɔrtabl]", "pos": "adj.", "zh": "可携带的，手提式的", "ex": [["J'ai un ordinateur portable.", "我有一台笔记本电脑。"]], "note": "形容词，阴阳性同形。", "lesson": 4, "forms": null, "cloze": ["J'ai un ordinateur ___.", "portable"]}, {"id": "4-32", "fr": "portable", "ipa": "[pɔrtabl]", "pos": "n.m.", "zh": "手机；便携式器材", "ex": [["Mon portable est dans le sac.", "我的手机在包里。"]], "note": "名词 le portable 手机。", "lesson": 4, "forms": null, "cloze": ["Mon ___ est dans le sac.", "portable"]}, {"id": "4-33", "fr": "matin", "ipa": "[matɛ̃]", "pos": "n.m.", "zh": "早晨，上午", "ex": [["Je me lève tôt le matin.", "我早上起得早。"]], "note": "阳性名词。", "lesson": 4, "forms": null, "cloze": ["Je me lève tôt le ___.", "matin"]}, {"id": "4-34", "fr": "bonsoir", "ipa": "[bɔ̃swar]", "pos": "n.m.", "zh": "晚安", "ex": [["Bonsoir, madame !", "晚上好，夫人！"]], "note": "晚上见面或告别的问候语。", "lesson": 4, "forms": null, "cloze": ["___, madame !", "bonsoir"]}, {"id": "4-35", "fr": "déranger", "ipa": "[derɑ̃ʒe]", "pos": "v.t.", "zh": "打扰，妨碍", "ex": [["Je vous dérange ?", "我打扰您了吗？"]], "note": "变位 je dérange, nous dérangeons（-geons）。", "lesson": 4, "forms": null, "cloze": ["Je vous ___ ?", "dérange"]}, {"id": "4-36", "fr": "pas du tout", "ipa": "[pa-dy-tu]", "pos": "loc.adv.", "zh": "一点儿也不", "ex": [["Je ne suis pas du tout fatigué.", "我一点也不累。"]], "note": "加强否定。", "lesson": 4, "forms": null, "cloze": ["Je ne suis ___ fatigué.", "pas du tout"]}, {"id": "4-37", "fr": "notre", "ipa": "[nɔtr]", "pos": "adj.poss.", "zh": "我们的", "ex": [["C'est notre professeur.", "这是我们的老师。"]], "note": "单数物主形容词，阴阳性同形；复数 nos。", "lesson": 4, "forms": null, "cloze": ["C'est ___ professeur.", "notre"]}, {"id": "4-38", "fr": "malade", "ipa": "[malad]", "pos": "adj.", "zh": "患病的", "ex": [["Je suis malade.", "我生病了。"]], "note": "形容词，阴阳性同形。", "lesson": 4, "forms": null, "cloze": ["Je suis ___.", "malade"]}, {"id": "4-39", "fr": "malade", "ipa": "[malad]", "pos": "n.", "zh": "病人", "ex": [["Le médecin soigne les malades.", "医生治疗病人。"]], "note": "名词，阴阳性同形。", "lesson": 4, "forms": null, "cloze": ["Le médecin soigne les ___.", "malades"]}, {"id": "4-40", "fr": "hôpital", "ipa": "[o(ɔ)pital]", "pos": "n.m.", "zh": "医院", "ex": [["Il est à l'hôpital.", "他在医院。"]], "note": "阳性名词；h 为哑音，l'hôpital。", "lesson": 4, "forms": null, "cloze": ["Il est à l'___.", "hôpital"]}, {"id": "4-41", "fr": "venir", "ipa": "[vənir]", "pos": "v.i.", "zh": "来", "ex": [["Je viens de Paris.", "我来自巴黎。"]], "note": "变位 je viens, tu viens, il vient, nous venons, ils viennent。", "lesson": 4, "forms": null, "cloze": ["Je ___ de Paris.", "viens"]}, {"id": "4-42", "fr": "samedi", "ipa": "[samdi]", "pos": "n.m.", "zh": "星期六", "ex": [["Samedi, nous faisons du sport.", "星期六我们做运动。"]], "note": "星期名词。", "lesson": 4, "forms": null, "cloze": ["___, nous faisons du sport.", "samedi"]}, {"id": "5-01", "fr": "photo", "ipa": "", "pos": "n.f.", "zh": "照片", "ex": [["C'est une photo de ma famille.", "这是我家的一张照片。"]], "note": "阴性名词；une photo 一张照片。", "lesson": 5, "forms": null, "cloze": ["C'est une ___ de ma famille.", "photo"]}, {"id": "5-02", "fr": "famille", "ipa": "", "pos": "n.f.", "zh": "家庭，家", "ex": [["Ma famille est grande.", "我的家庭很大。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Ma ___ est grande.", "famille"]}, {"id": "5-03", "fr": "père", "ipa": "", "pos": "n.m.", "zh": "父亲", "ex": [["Mon père est médecin.", "我父亲是医生。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["Mon ___ est médecin.", "père"]}, {"id": "5-04", "fr": "fils", "ipa": "", "pos": "n.m.", "zh": "儿子", "ex": [["Son fils a dix ans.", "他儿子十岁。"]], "note": "阳性名词；词尾 s 发音 [fis]。", "lesson": 5, "forms": null, "cloze": ["Son ___ a dix ans.", "fils"]}, {"id": "5-05", "fr": "instituteur, trice", "ipa": "", "pos": "n.", "zh": "小学教师", "ex": [["Ma tante est institutrice.", "我姑母是小学教师。"]], "note": "阳性 instituteur，阴性 institutrice。", "forms": ["instituteur", "institutrice"], "lesson": 5, "cloze": ["Ma tante est ___.", "institutrice"]}, {"id": "5-06", "fr": "aîné, e", "ipa": "", "pos": "adj.", "zh": "年长的", "ex": [["C'est ma sœur aînée.", "这是我姐姐。"]], "note": "阴性 aînée；置于名词后。", "forms": ["aîné", "aînée"], "lesson": 5, "cloze": ["C'est ma sœur ___.", "aînée"]}, {"id": "5-07", "fr": "tante", "ipa": "", "pos": "n.f.", "zh": "姑母，姨母", "ex": [["Ma tante habite à Paris.", "我姑母住在巴黎。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Ma ___ habite à Paris.", "tante"]}, {"id": "5-08", "fr": "mari", "ipa": "", "pos": "n.m.", "zh": "丈夫", "ex": [["Son mari est ingénieur.", "她丈夫是工程师。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["Son ___ est ingénieur.", "mari"]}, {"id": "5-09", "fr": "homme", "ipa": "", "pos": "n.m.", "zh": "男人；人", "ex": [["Cet homme est mon oncle.", "这个男人是我伯父。"]], "note": "阳性名词，复数 hommes。", "lesson": 5, "forms": null, "cloze": ["Cet ___ est mon oncle.", "homme"]}, {"id": "5-10", "fr": "derrière", "ipa": "", "pos": "prép.", "zh": "在……后面", "ex": [["Le jardin est derrière la maison.", "花园在房子后面。"]], "note": "介词，也可作副词。", "lesson": 5, "forms": null, "cloze": ["Le jardin est ___ la maison.", "derrière"]}, {"id": "5-11", "fr": "côté", "ipa": "", "pos": "n.m.", "zh": "边，旁", "ex": [["Il est à côté de moi.", "他在我旁边。"]], "note": "阳性名词；à côté 在旁边。", "lesson": 5, "forms": null, "cloze": ["Il est à ___ de moi.", "côté"]}, {"id": "5-12", "fr": "à côté de", "ipa": "", "pos": "", "zh": "在……旁", "ex": [["La banque est à côté de l'école.", "银行在学校旁边。"]], "note": "à côté de + 名词。", "lesson": 5, "forms": null, "cloze": ["La banque est ___ l'école.", "à côté de"]}, {"id": "5-13", "fr": "cousin, e", "ipa": "", "pos": "n.", "zh": "堂（表）兄弟，堂（表）姐妹", "ex": [["Mon cousin est en France.", "我表弟在法国。"]], "note": "阳性 cousin，阴性 cousine。", "forms": ["cousin", "cousine"], "lesson": 5, "cloze": ["Mon ___ est en France.", "cousin"]}, {"id": "5-14", "fr": "marié, e", "ipa": "", "pos": "adj.", "zh": "已婚的", "ex": [["Elle est mariée.", "她已婚。"]], "note": "阴性 mariée。", "forms": ["marié", "mariée"], "lesson": 5, "cloze": ["Elle est ___.", "mariée"]}, {"id": "5-15", "fr": "personnage", "ipa": "", "pos": "n.m.", "zh": "人物", "ex": [["C'est un personnage important.", "这是一个重要人物。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["C'est un ___ important.", "personnage"]}, {"id": "5-16", "fr": "journaliste", "ipa": "", "pos": "n.", "zh": "记者", "ex": [["Elle est journaliste.", "她是记者。"]], "note": "阴阳性同形。", "lesson": 5, "forms": null, "cloze": ["Elle est ___.", "journaliste"]}, {"id": "5-17", "fr": "mère", "ipa": "", "pos": "n.f.", "zh": "母亲", "ex": [["Ma mère travaille à l'hôpital.", "我母亲在医院工作。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Ma ___ travaille à l'hôpital.", "mère"]}, {"id": "5-18", "fr": "fille", "ipa": "", "pos": "n.f.", "zh": "女儿；姑娘", "ex": [["Leur fille a huit ans.", "他们的女儿八岁。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Leur ___ a huit ans.", "fille"]}, {"id": "5-19", "fr": "grand, e", "ipa": "", "pos": "adj.", "zh": "年长的；大的；高大的", "ex": [["Mon grand frère est lycéen.", "我哥哥是高中生。"]], "note": "阴性 grande；置于名词前。", "forms": ["grand", "grande"], "lesson": 5, "cloze": ["Mon ___ frère est lycéen.", "grand"]}, {"id": "5-20", "fr": "grand-père", "ipa": "", "pos": "n.m.", "zh": "（外）祖父", "ex": [["Mon grand-père a soixante ans.", "我祖父六十岁。"]], "note": "复数 grands-pères。", "lesson": 5, "forms": null, "cloze": ["Mon ___ a soixante ans.", "grand-père"]}, {"id": "5-21", "fr": "grand-mère", "ipa": "", "pos": "n.f.", "zh": "（外）祖母", "ex": [["Ma grand-mère est gentille.", "我祖母很和蔼。"]], "note": "复数 grands-mères。", "lesson": 5, "forms": null, "cloze": ["Ma ___ est gentille.", "grand-mère"]}, {"id": "5-22", "fr": "ouvrier, ère", "ipa": "", "pos": "n.", "zh": "工人", "ex": [["Son père est ouvrier.", "他父亲是工人。"]], "note": "阳性 ouvrier，阴性 ouvrière。", "forms": ["ouvrier", "ouvrière"], "lesson": 5, "cloze": ["Son père est ___.", "ouvrier"]}, {"id": "5-23", "fr": "frère", "ipa": "", "pos": "n.m.", "zh": "兄弟", "ex": [["J'ai un frère et une sœur.", "我有一个兄弟和一个姐妹。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["J'ai un ___ et une sœur.", "frère"]}, {"id": "5-24", "fr": "oncle", "ipa": "", "pos": "n.m.", "zh": "伯（叔）父；舅（姑）父", "ex": [["Mon oncle est professeur.", "我伯父是老师。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["Mon ___ est professeur.", "oncle"]}, {"id": "5-25", "fr": "femme", "ipa": "", "pos": "n.f.", "zh": "妻子；妇女", "ex": [["Sa femme est gentille.", "他妻子很和蔼。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Sa ___ est gentille.", "femme"]}, {"id": "5-26", "fr": "entre", "ipa": "", "pos": "prép.", "zh": "在……之间", "ex": [["La table est entre les deux chaises.", "桌子在两把椅子之间。"]], "note": "介词。", "lesson": 5, "forms": null, "cloze": ["La table est ___ les deux chaises.", "entre"]}, {"id": "5-27", "fr": "âge", "ipa": "", "pos": "n.m.", "zh": "年龄", "ex": [["Quel âge as-tu ?", "你多大了？"]], "note": "阳性名词；avoir + 数词 + ans 表示年龄。", "lesson": 5, "forms": null, "cloze": ["Quel ___ as-tu ?", "âge"]}, {"id": "5-28", "fr": "secret", "ipa": "", "pos": "n.m.", "zh": "秘密", "ex": [["C'est un secret.", "这是个秘密。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["C'est un ___.", "secret"]}, {"id": "5-29", "fr": "employé, e", "ipa": "", "pos": "n.", "zh": "职员，雇员", "ex": [["Ma mère est employée.", "我母亲是职员。"]], "note": "阳性 employé，阴性 employée。", "forms": ["employé", "employée"], "lesson": 5, "cloze": ["Ma mère est ___.", "employée"]}, {"id": "5-30", "fr": "connaître", "ipa": "", "pos": "v.t.", "zh": "认识，知道", "ex": [["Je connais bien Paul.", "我很熟悉保罗。"]], "note": "变位 je connais, tu connais, il connaît, nous connaissons。", "lesson": 5, "forms": null, "cloze": ["Je ___ bien Paul.", "connais"]}, {"id": "5-31", "fr": "non", "ipa": "", "pos": "adv.", "zh": "不，不是，没有", "ex": [["— Tu es fatigué ? — Non.", "——你累了吗？——不。"]], "note": "否定回答；反义词 oui。", "lesson": 5, "forms": null, "cloze": ["— Tu es fatigué ? — ___.", "non"]}, {"id": "5-32", "fr": "il y a", "ipa": "", "pos": "", "zh": "有，存在", "ex": [["Il y a un livre sur la table.", "桌子上有一本书。"]], "note": "无人称结构；疑问式 y a-t-il…？", "lesson": 5, "forms": null, "cloze": ["___ un livre sur la table.", "il y a"]}, {"id": "5-33", "fr": "encore", "ipa": "", "pos": "adv.", "zh": "还；再", "ex": [["Encore une fois !", "再来一次！"]], "note": "表示“还、再”。", "lesson": 5, "forms": null, "cloze": ["___ une fois !", "encore"]}, {"id": "5-34", "fr": "chien, ne", "ipa": "", "pos": "n.", "zh": "狗", "ex": [["Le chien est derrière la porte.", "狗在门后面。"]], "note": "阳性 chien，阴性 chienne。", "forms": ["chien", "chienne"], "lesson": 5, "cloze": ["Le ___ est derrière la porte.", "chien"]}, {"id": "5-35", "fr": "grands-parents", "ipa": "", "pos": "n.m.pl.", "zh": "（外）祖父母", "ex": [["Mes grands-parents habitent à la campagne.", "我祖父母住在乡下。"]], "note": "复数名词，指祖父母、外祖父母。", "lesson": 5, "forms": null, "cloze": ["Mes ___ habitent à la campagne.", "grands-parents"]}, {"id": "5-36", "fr": "sur", "ipa": "", "pos": "prép.", "zh": "在……上面", "ex": [["Le chat est sur la table.", "猫在桌子上。"]], "note": "介词，表示“在……上面”。", "lesson": 5, "forms": null, "cloze": ["Le chat est ___ la table.", "sur"]}, {"id": "5-37", "fr": "mariage", "ipa": "", "pos": "n.m.", "zh": "结婚，婚礼", "ex": [["Ils sont invités au mariage.", "他们被邀请参加婚礼。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["Ils sont invités au ___.", "mariage"]}, {"id": "5-38", "fr": "parent, e", "ipa": "", "pos": "n.", "zh": "亲戚", "ex": [["C'est un parent de Paul.", "这是保罗的一个亲戚。"]], "note": "单数指“亲戚”；复数 parents 常指“父母”。", "forms": ["parent", "parente"], "lesson": 5, "cloze": ["C'est un ___ de Paul.", "parent"]}, {"id": "5-39", "fr": "parents", "ipa": "", "pos": "n.m.pl.", "zh": "父母亲", "ex": [["Mes parents sont à la maison.", "我父母在家。"]], "note": "复数，指父母。", "lesson": 5, "forms": null, "cloze": ["Mes ___ sont à la maison.", "parents"]}, {"id": "5-40", "fr": "prêt, e", "ipa": "", "pos": "adj.", "zh": "准备好的", "ex": [["Je suis prêt.", "我准备好了。"]], "note": "阴性 prête。", "forms": ["prêt", "prête"], "lesson": 5, "cloze": ["Je suis ___.", "prêt"]}, {"id": "5-41", "fr": "chambre", "ipa": "", "pos": "n.f.", "zh": "房间；卧室", "ex": [["Ma chambre est grande.", "我的房间很大。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Ma ___ est grande.", "chambre"]}, {"id": "5-42", "fr": "regarder", "ipa": "", "pos": "v.t.", "zh": "看；注视", "ex": [["Je regarde la télé.", "我看电视。"]], "note": "第一组动词；regarder qch 看某物。", "lesson": 5, "forms": null, "cloze": ["Je ___ la télé.", "regarde"]}, {"id": "5-43", "fr": "télé", "ipa": "", "pos": "n.f.", "zh": "（télévision 的缩写）电视", "ex": [["Nous regardons la télé.", "我们看电视。"]], "note": "télévision 的口语缩写。", "lesson": 5, "forms": null, "cloze": ["Nous regardons la ___.", "télé"]}, {"id": "5-44", "fr": "vélo", "ipa": "", "pos": "n.m.", "zh": "（俗）自行车", "ex": [["Je vais à l'école à vélo.", "我骑自行车上学。"]], "note": "阳性名词；à vélo 骑自行车。", "lesson": 5, "forms": null, "cloze": ["Je vais à l'école à ___.", "vélo"]}, {"id": "5-45", "fr": "combien", "ipa": "", "pos": "adv.", "zh": "多少", "ex": [["Combien ça coûte ?", "这多少钱？"]], "note": "疑问副词，询问数量。", "lesson": 5, "forms": null, "cloze": ["___ ça coûte ?", "combien"]}, {"id": "5-46", "fr": "petit, e", "ipa": "", "pos": "adj.", "zh": "年幼的；小的；矮小的", "ex": [["C'est un petit garçon.", "这是一个小男孩。"]], "note": "阴性 petite；置于名词前。", "forms": ["petit", "petite"], "lesson": 5, "cloze": ["C'est un ___ garçon.", "petit"]}, {"id": "5-47", "fr": "lycée", "ipa": "", "pos": "n.m.", "zh": "高中", "ex": [["Mon frère va au lycée.", "我哥哥上高中。"]], "note": "阳性名词。", "lesson": 5, "forms": null, "cloze": ["Mon frère va au ___.", "lycée"]}, {"id": "5-48", "fr": "médecin", "ipa": "", "pos": "n.m.", "zh": "医生", "ex": [["Le médecin est dans son cabinet.", "医生在他的诊室里。"]], "note": "阳性名词，也可指女医生。", "lesson": 5, "forms": null, "cloze": ["Le ___ est dans son cabinet.", "médecin"]}, {"id": "5-49", "fr": "unique", "ipa": "", "pos": "adj.", "zh": "唯一的", "ex": [["C'est mon fils unique.", "这是我唯一的儿子。"]], "note": "形容词，阴阳性同形；fils unique 独生子。", "lesson": 5, "forms": null, "cloze": ["C'est mon fils ___.", "unique"]}, {"id": "5-50", "fr": "université", "ipa": "", "pos": "n.f.", "zh": "大学", "ex": [["Elle étudie à l'université.", "她在大学学习。"]], "note": "阴性名词。", "lesson": 5, "forms": null, "cloze": ["Elle étudie à l'___.", "université"]}, {"id": "5-51", "fr": "infirmier, ère", "ipa": "", "pos": "n.", "zh": "护士", "ex": [["Ma sœur est infirmière.", "我姐姐是护士。"]], "note": "阳性 infirmier，阴性 infirmière。", "forms": ["infirmier", "infirmière"], "lesson": 5, "cloze": ["Ma sœur est ___.", "infirmière"]}, {"id": "6-01", "fr": "saison", "ipa": "", "pos": "n.f.", "zh": "季，季节", "ex": [["Il y a quatre saisons dans une année.", "一年有四个季节。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Il y a quatre ___ dans une année.", "saisons"]}, {"id": "6-02", "fr": "printemps", "ipa": "", "pos": "n.m.", "zh": "春季", "ex": [["Au printemps, il fait doux.", "春天天气温和。"]], "note": "阳性名词；au printemps 在春天。", "lesson": 6, "forms": null, "cloze": ["Au ___, il fait doux.", "printemps"]}, {"id": "6-03", "fr": "automne", "ipa": "", "pos": "n.m.", "zh": "秋季", "ex": [["En automne, les feuilles tombent.", "秋天，树叶落下。"]], "note": "阳性名词；en automne 在秋天。", "lesson": 6, "forms": null, "cloze": ["En ___, les feuilles tombent.", "automne"]}, {"id": "6-04", "fr": "hiver", "ipa": "", "pos": "n.m.", "zh": "冬季", "ex": [["En hiver, il neige souvent.", "冬天经常下雪。"]], "note": "阳性名词；en hiver 在冬天。", "lesson": 6, "forms": null, "cloze": ["En ___, il neige souvent.", "hiver"]}, {"id": "6-05", "fr": "commencer", "ipa": "", "pos": "v.t./v.i.", "zh": "开始", "ex": [["Le cours commence à huit heures.", "八点开始上课。"]], "note": "变位 je commence, nous commençons（-çons）。", "lesson": 6, "forms": null, "cloze": ["Le cours ___ à huit heures.", "commence"]}, {"id": "6-06", "fr": "mars", "ipa": "", "pos": "n.m.", "zh": "三月", "ex": [["En mars, il pleut souvent.", "三月经常下雨。"]], "note": "月份名词，阳性，通常不加冠词。", "lesson": 6, "forms": null, "cloze": ["En ___, il pleut souvent.", "mars"]}, {"id": "6-07", "fr": "finir", "ipa": "", "pos": "v.t./v.i.", "zh": "结束", "ex": [["Le cours finit à midi.", "课程中午结束。"]], "note": "第二组动词；je finis, nous finissons。", "lesson": 6, "forms": null, "cloze": ["Le cours ___ à midi.", "finit"]}, {"id": "6-08", "fr": "juin", "ipa": "", "pos": "n.m.", "zh": "六月", "ex": [["En juin, il fait beau.", "六月天气很好。"]], "note": "月份名词。", "lesson": 6, "forms": null, "cloze": ["En ___, il fait beau.", "juin"]}, {"id": "6-09", "fr": "ciel", "ipa": "", "pos": "n.m.", "zh": "天空", "ex": [["Le ciel est bleu.", "天空是蓝色的。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Le ___ est bleu.", "ciel"]}, {"id": "6-10", "fr": "bleu, e", "ipa": "", "pos": "adj.", "zh": "蓝色的", "ex": [["La mer est bleue.", "大海是蓝色的。"]], "note": "阴性 bleue。", "forms": ["bleu", "bleue"], "lesson": 6, "cloze": ["La mer est ___.", "bleue"]}, {"id": "6-11", "fr": "bleu", "ipa": "", "pos": "n.m.", "zh": "蓝色", "ex": [["Le bleu est ma couleur préférée.", "蓝色是我最喜欢的颜色。"]], "note": "颜色名词，阳性。", "lesson": 6, "forms": null, "cloze": ["Le ___ est ma couleur préférée.", "bleu"]}, {"id": "6-12", "fr": "soleil", "ipa": "", "pos": "n.m.", "zh": "太阳；阳光", "ex": [["Le soleil brille.", "阳光闪耀。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Le ___ brille.", "soleil"]}, {"id": "6-13", "fr": "briller", "ipa": "", "pos": "v.i.", "zh": "发光，闪耀", "ex": [["Le soleil brille dans le ciel.", "太阳在天空中闪耀。"]], "note": "第一组动词。", "lesson": 6, "forms": null, "cloze": ["Le soleil ___ dans le ciel.", "brille"]}, {"id": "6-14", "fr": "beau, bel, belle, beaux, belles", "ipa": "", "pos": "adj.", "zh": "漂亮的，美丽的", "ex": [["Il fait beau aujourd'hui.", "今天天气很好。"]], "note": "阳性 beau（元音/哑音 h 前 bel），阴性 belle，复数 beaux/belles。", "forms": ["beau", "bel", "belle", "beaux", "belles"], "lesson": 6, "cloze": ["Il fait ___ aujourd'hui.", "beau"]}, {"id": "6-15", "fr": "arbre", "ipa": "", "pos": "n.m.", "zh": "树，树木", "ex": [["Les arbres sont verts au printemps.", "春天树木是绿色的。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Les ___ sont verts au printemps.", "arbres"]}, {"id": "6-16", "fr": "feuille", "ipa": "", "pos": "n.f.", "zh": "叶子；纸张", "ex": [["Les feuilles tombent en automne.", "树叶在秋天落下。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Les ___ tombent en automne.", "feuilles"]}, {"id": "6-17", "fr": "vert, e", "ipa": "", "pos": "adj.", "zh": "绿色的", "ex": [["L'herbe est verte.", "草是绿色的。"]], "note": "阴性 verte。", "forms": ["vert", "verte"], "lesson": 6, "cloze": ["L'herbe est ___.", "verte"]}, {"id": "6-18", "fr": "vert", "ipa": "", "pos": "n.m.", "zh": "绿色", "ex": [["J'aime le vert.", "我喜欢绿色。"]], "note": "颜色名词，阳性。", "lesson": 6, "forms": null, "cloze": ["J'aime le ___.", "vert"]}, {"id": "6-19", "fr": "oiseau", "ipa": "", "pos": "n.m.", "zh": "鸟", "ex": [["Les oiseaux chantent.", "鸟儿在唱歌。"]], "note": "复数 oiseaux。", "lesson": 6, "forms": null, "cloze": ["Les ___ chantent.", "oiseaux"]}, {"id": "6-20", "fr": "chanter", "ipa": "", "pos": "v.t./v.i.", "zh": "唱，唱歌", "ex": [["Elle chante très bien.", "她唱得很好。"]], "note": "第一组动词。", "lesson": 6, "forms": null, "cloze": ["Elle ___ très bien.", "chante"]}, {"id": "6-21", "fr": "fleur", "ipa": "", "pos": "n.f.", "zh": "花", "ex": [["Les fleurs sont belles.", "花儿很美丽。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Les ___ sont belles.", "fleurs"]}, {"id": "6-22", "fr": "partout", "ipa": "", "pos": "adv.", "zh": "到处", "ex": [["Il y a des fleurs partout.", "到处都是花。"]], "note": "副词。", "lesson": 6, "forms": null, "cloze": ["Il y a des fleurs ___.", "partout"]}, {"id": "6-23", "fr": "septembre", "ipa": "", "pos": "n.m.", "zh": "九月", "ex": [["La rentrée est en septembre.", "开学在九月。"]], "note": "月份名词。", "lesson": 6, "forms": null, "cloze": ["La rentrée est en ___.", "septembre"]}, {"id": "6-24", "fr": "chaud, e", "ipa": "", "pos": "adj.", "zh": "热的", "ex": [["Il fait chaud en été.", "夏天天气热。"]], "note": "阴性 chaude；il fait chaud 天气热。", "forms": ["chaud", "chaude"], "lesson": 6, "cloze": ["Il fait ___ en été.", "chaud"]}, {"id": "6-25", "fr": "souvent", "ipa": "", "pos": "adv.", "zh": "经常，常常", "ex": [["Je vais souvent au cinéma.", "我经常去看电影。"]], "note": "频度副词。", "lesson": 6, "forms": null, "cloze": ["Je vais ___ au cinéma.", "souvent"]}, {"id": "6-26", "fr": "pleuvoir", "ipa": "", "pos": "v.impers.", "zh": "下雨", "ex": [["Il pleut souvent en automne.", "秋天经常下雨。"]], "note": "无人称动词，只用 il pleut 形式。", "lesson": 6, "forms": null, "cloze": ["Il ___ souvent en automne.", "pleut"]}, {"id": "6-27", "fr": "parfois", "ipa": "", "pos": "adv.", "zh": "有时", "ex": [["Parfois, il neige en mars.", "有时三月会下雪。"]], "note": "频度副词。", "lesson": 6, "forms": null, "cloze": ["___, il neige en mars.", "parfois"]}, {"id": "6-28", "fr": "jour", "ipa": "", "pos": "n.m.", "zh": "天；白天", "ex": [["Quel jour sommes-nous ?", "今天星期几？"]], "note": "阳性名词；tous les jours 每天。", "lesson": 6, "forms": null, "cloze": ["Quel ___ sommes-nous ?", "jour"]}, {"id": "6-29", "fr": "tôt", "ipa": "", "pos": "adv.", "zh": "早", "ex": [["Je me lève tôt.", "我起得早。"]], "note": "副词；反义词 tard。", "lesson": 6, "forms": null, "cloze": ["Je me lève ___.", "tôt"]}, {"id": "6-30", "fr": "mardi", "ipa": "", "pos": "n.m.", "zh": "星期二", "ex": [["Mardi, j'ai un cours de français.", "星期二我有法语课。"]], "note": "星期名词。", "lesson": 6, "forms": null, "cloze": ["___, j'ai un cours de français.", "mardi"]}, {"id": "6-31", "fr": "date", "ipa": "", "pos": "n.f.", "zh": "日期", "ex": [["Quelle est la date d'aujourd'hui ?", "今天是几号？"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Quelle est la ___ d'aujourd'hui ?", "date"]}, {"id": "6-32", "fr": "octobre", "ipa": "", "pos": "n.m.", "zh": "十月", "ex": [["En octobre, il fait frais.", "十月天气凉爽。"]], "note": "月份名词。", "lesson": 6, "forms": null, "cloze": ["En ___, il fait frais.", "octobre"]}, {"id": "6-33", "fr": "anniversaire", "ipa": "", "pos": "n.m.", "zh": "生日，周年", "ex": [["Joyeux anniversaire !", "生日快乐！"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Joyeux ___ !", "anniversaire"]}, {"id": "6-34", "fr": "quand", "ipa": "", "pos": "adv.", "zh": "何时，什么时候", "ex": [["Quand partez-vous ?", "你们什么时候出发？"]], "note": "疑问副词。", "lesson": 6, "forms": null, "cloze": ["___ partez-vous ?", "quand"]}, {"id": "6-35", "fr": "quand", "ipa": "", "pos": "conj.", "zh": "当……时", "ex": [["Quand il pleut, je reste à la maison.", "下雨的时候，我待在家里。"]], "note": "连词，引导时间从句。", "lesson": 6, "forms": null, "cloze": ["___ il pleut, je reste à la maison.", "quand"]}, {"id": "6-36", "fr": "pourquoi", "ipa": "", "pos": "adv.", "zh": "为什么", "ex": [["Pourquoi es-tu en retard ?", "你为什么迟到？"]], "note": "疑问副词；回答用 parce que。", "lesson": 6, "forms": null, "cloze": ["___ es-tu en retard ?", "pourquoi"]}, {"id": "6-37", "fr": "poser", "ipa": "", "pos": "v.t.", "zh": "提出；放", "ex": [["Je pose une question.", "我提一个问题。"]], "note": "第一组动词；poser une question 提问。", "lesson": 6, "forms": null, "cloze": ["Je ___ une question.", "pose"]}, {"id": "6-38", "fr": "question", "ipa": "", "pos": "n.f.", "zh": "问题", "ex": [["Le professeur pose une question.", "老师提了一个问题。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Le professeur pose une ___.", "question"]}, {"id": "6-39", "fr": "parce que", "ipa": "", "pos": "loc.conj.", "zh": "因为", "ex": [["Je reste à la maison parce qu'il pleut.", "因为下雨，我待在家里。"]], "note": "回答 pourquoi；元音前省音 parce qu'。", "lesson": 6, "forms": null, "cloze": ["Je reste à la maison ___ le temps est mauvais.", "parce que"]}, {"id": "6-40", "fr": "dire", "ipa": "", "pos": "v.t.", "zh": "说，讲", "ex": [["Je dis bonjour au professeur.", "我向老师问好。"]], "note": "变位 je dis, tu dis, il dit, nous disons, vous dites, ils disent。", "lesson": 6, "forms": null, "cloze": ["Je ___ bonjour au professeur.", "dis"]}, {"id": "6-41", "fr": "gentil, le", "ipa": "", "pos": "adj.", "zh": "和蔼可亲的", "ex": [["Elle est très gentille.", "她非常和蔼。"]], "note": "阳性 gentil，阴性 gentille（注意发音与拼写）。", "forms": ["gentil", "gentille"], "lesson": 6, "cloze": ["Elle est très ___.", "gentille"]}, {"id": "6-42", "fr": "France", "ipa": "", "pos": "n.f.", "zh": "法国", "ex": [["Je vais en France.", "我去法国。"]], "note": "国名，阴性；en France 在/去法国。", "lesson": 6, "forms": null, "cloze": ["Je vais en ___.", "France"]}, {"id": "6-43", "fr": "agréable", "ipa": "", "pos": "adj.", "zh": "舒适的，愉快的", "ex": [["Il fait un temps agréable.", "天气宜人。"]], "note": "形容词，阴阳性同形。", "lesson": 6, "forms": null, "cloze": ["Il fait un temps ___.", "agréable"]}, {"id": "6-44", "fr": "plage", "ipa": "", "pos": "n.f.", "zh": "海滩，海滨", "ex": [["Nous allons à la plage en été.", "夏天我们去海滩。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Nous allons à la ___ en été.", "plage"]}, {"id": "6-45", "fr": "magnifique", "ipa": "", "pos": "adj.", "zh": "极好的；宏伟的", "ex": [["La vue est magnifique.", "景色非常美。"]], "note": "形容词，阴阳性同形。", "lesson": 6, "forms": null, "cloze": ["La vue est ___.", "magnifique"]}, {"id": "6-46", "fr": "enfant", "ipa": "", "pos": "n.", "zh": "儿童，孩子", "ex": [["Les enfants jouent dans le parc.", "孩子们在公园里玩。"]], "note": "阴阳性同形（un/une enfant）。", "lesson": 6, "forms": null, "cloze": ["Les ___ jouent dans le parc.", "enfants"]}, {"id": "6-47", "fr": "content, e", "ipa": "", "pos": "adj.", "zh": "高兴的，满意的", "ex": [["Je suis content de te voir.", "我很高兴见到你。"]], "note": "阴性 contente。", "forms": ["content", "contente"], "lesson": 6, "cloze": ["Je suis ___ de te voir.", "content"]}, {"id": "6-48", "fr": "surtout", "ipa": "", "pos": "adv.", "zh": "特别，尤其", "ex": [["J'aime les fruits, surtout les pommes.", "我喜欢水果，尤其是苹果。"]], "note": "副词。", "lesson": 6, "forms": null, "cloze": ["J'aime les fruits, ___ les pommes.", "surtout"]}, {"id": "6-49", "fr": "garçon", "ipa": "", "pos": "n.m.", "zh": "男孩", "ex": [["Ce garçon est mon fils.", "这个男孩是我儿子。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Ce ___ est mon fils.", "garçon"]}, {"id": "6-50", "fr": "nuit", "ipa": "", "pos": "n.f.", "zh": "夜；夜间", "ex": [["Bonne nuit !", "晚安！"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Bonne ___ !", "nuit"]}, {"id": "6-51", "fr": "tard", "ipa": "", "pos": "adv.", "zh": "晚", "ex": [["Il se couche tard.", "他睡得晚。"]], "note": "副词；反义词 tôt。", "lesson": 6, "forms": null, "cloze": ["Il se couche ___.", "tard"]}, {"id": "6-52", "fr": "pour", "ipa": "", "pos": "prép.", "zh": "为了", "ex": [["Ce cadeau est pour toi.", "这份礼物是给你的。"]], "note": "介词，表示目的或对象。", "lesson": 6, "forms": null, "cloze": ["Ce cadeau est ___ toi.", "pour"]}, {"id": "6-53", "fr": "période", "ipa": "", "pos": "n.f.", "zh": "期间；时期；年代", "ex": [["C'est une période difficile.", "这是一段艰难的时期。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["C'est une ___ difficile.", "période"]}, {"id": "6-54", "fr": "vacances", "ipa": "", "pos": "n.f.pl.", "zh": "假期", "ex": [["Les vacances commencent en juillet.", "假期七月开始。"]], "note": "常用复数 les vacances。", "lesson": 6, "forms": null, "cloze": ["Les ___ commencent en juillet.", "vacances"]}, {"id": "6-55", "fr": "français, e", "ipa": "", "pos": "adj.", "zh": "法国的；法语的", "ex": [["C'est un film français.", "这是一部法国电影。"]], "note": "阳性 français，阴性 française。", "forms": ["français", "française"], "lesson": 6, "cloze": ["C'est un film ___.", "français"]}, {"id": "6-56", "fr": "français", "ipa": "", "pos": "n.m.", "zh": "法语", "ex": [["J'apprends le français.", "我学法语。"]], "note": "语言名词，阳性。", "lesson": 6, "forms": null, "cloze": ["J'apprends le ___.", "français"]}, {"id": "6-57", "fr": "Français, e", "ipa": "", "pos": "n.", "zh": "法国人", "ex": [["Ce sont des Français.", "这些是法国人。"]], "note": "指国籍时大写：un Français, une Française。", "forms": ["Français", "Française"], "lesson": 6, "cloze": ["Ce sont des ___.", "Français"]}, {"id": "6-58", "fr": "mois", "ipa": "", "pos": "n.m.", "zh": "月", "ex": [["Il y a douze mois dans une année.", "一年有十二个月。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Il y a douze ___ dans une année.", "mois"]}, {"id": "6-59", "fr": "août", "ipa": "[u(t)]", "pos": "n.m.", "zh": "八月", "ex": [["En août, nous sommes en vacances.", "八月我们放假。"]], "note": "月份名词；en août 在八月。", "lesson": 6, "forms": null, "cloze": ["En ___, nous sommes en vacances.", "août"]}, {"id": "6-60", "fr": "mer", "ipa": "", "pos": "n.f.", "zh": "海，海洋", "ex": [["En été, nous allons au bord de la mer.", "夏天我们去海边。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["En été, nous allons au bord de la ___.", "mer"]}, {"id": "6-61", "fr": "montagne", "ipa": "", "pos": "n.f.", "zh": "山，山脉", "ex": [["En hiver, je vais à la montagne.", "冬天我去山里。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["En hiver, je vais à la ___.", "montagne"]}, {"id": "6-62", "fr": "décembre", "ipa": "", "pos": "n.m.", "zh": "十二月", "ex": [["En décembre, il fait froid.", "十二月天气冷。"]], "note": "月份名词。", "lesson": 6, "forms": null, "cloze": ["En ___, il fait froid.", "décembre"]}, {"id": "6-63", "fr": "doux, douce", "ipa": "", "pos": "adj.", "zh": "温和的；甜的", "ex": [["Il fait doux au printemps.", "春天天气温和。"]], "note": "阳性 doux，阴性 douce。", "forms": ["doux", "douce"], "lesson": 6, "cloze": ["Il fait ___ au printemps.", "doux"]}, {"id": "6-64", "fr": "gris, e", "ipa": "", "pos": "adj.", "zh": "灰色的", "ex": [["Le ciel est gris.", "天空灰蒙蒙的。"]], "note": "阴性 grise。", "forms": ["gris", "grise"], "lesson": 6, "cloze": ["Le ciel est ___.", "gris"]}, {"id": "6-65", "fr": "gris", "ipa": "", "pos": "n.m.", "zh": "灰色", "ex": [["Il s'habille en gris.", "他穿灰色衣服。"]], "note": "颜色名词，阳性。", "lesson": 6, "forms": null, "cloze": ["Il s'habille en ___.", "gris"]}, {"id": "6-66", "fr": "vent", "ipa": "", "pos": "n.m.", "zh": "风", "ex": [["Le vent souffle fort.", "风刮得很大。"]], "note": "阳性名词；il y a du vent 有风。", "lesson": 6, "forms": null, "cloze": ["Le ___ souffle fort.", "vent"]}, {"id": "6-67", "fr": "tomber", "ipa": "", "pos": "v.i.", "zh": "落下，下", "ex": [["La neige tombe.", "下雪了。"]], "note": "第一组动词；tomber 落下。", "lesson": 6, "forms": null, "cloze": ["La neige ___.", "tombe"]}, {"id": "6-68", "fr": "rentrer", "ipa": "", "pos": "v.i.", "zh": "回；返回", "ex": [["Je rentre à la maison à six heures.", "我六点回家。"]], "note": "第一组动词；rentrer à la maison 回家。", "lesson": 6, "forms": null, "cloze": ["Je ___ à la maison à six heures.", "rentre"]}, {"id": "6-69", "fr": "monde", "ipa": "", "pos": "n.m.", "zh": "人，人们；世界", "ex": [["Il y a beaucoup de monde.", "人很多。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Il y a beaucoup de ___.", "monde"]}, {"id": "6-70", "fr": "tout le monde", "ipa": "", "pos": "", "zh": "人人，大家", "ex": [["Tout le monde est là.", "大家都在。"]], "note": "作主语时谓语用第三人称单数。", "lesson": 6, "forms": null, "cloze": ["___ est là.", "tout le monde"]}, {"id": "6-71", "fr": "reprendre", "ipa": "", "pos": "v.t.", "zh": "重新开始；再拿", "ex": [["Les cours reprennent en septembre.", "课程九月重新开始。"]], "note": "变位同 prendre：je reprends, nous reprenons。", "lesson": 6, "forms": null, "cloze": ["Les cours ___ en septembre.", "reprennent"]}, {"id": "6-72", "fr": "travail", "ipa": "", "pos": "n.m.", "zh": "工作；劳动", "ex": [["Il a beaucoup de travail.", "他工作很多。"]], "note": "阳性名词；复数 travaux。", "lesson": 6, "forms": null, "cloze": ["Il a beaucoup de ___.", "travail"]}, {"id": "6-73", "fr": "temps", "ipa": "", "pos": "n.m.", "zh": "时间；天气", "ex": [["Quel temps fait-il ?", "天气怎么样？"]], "note": "阳性名词；il fait beau temps 天气好。", "lesson": 6, "forms": null, "cloze": ["Quel ___ fait-il ?", "temps"]}, {"id": "6-74", "fr": "de temps en temps", "ipa": "", "pos": "", "zh": "有时，时而", "ex": [["Je vais au cinéma de temps en temps.", "我时而去看电影。"]], "note": "频度副词短语。", "lesson": 6, "forms": null, "cloze": ["Je vais au cinéma ___.", "de temps en temps"]}, {"id": "6-75", "fr": "froid, e", "ipa": "", "pos": "adj.", "zh": "冷的", "ex": [["Il fait froid en hiver.", "冬天天气冷。"]], "note": "阴性 froide；il fait froid 天气冷。", "forms": ["froid", "froide"], "lesson": 6, "cloze": ["Il fait ___ en hiver.", "froid"]}, {"id": "6-76", "fr": "neiger", "ipa": "", "pos": "v.impers.", "zh": "下雪", "ex": [["Il neige en hiver.", "冬天下雪。"]], "note": "无人称动词，只用 il neige。", "lesson": 6, "forms": null, "cloze": ["Il ___ en hiver.", "neige"]}, {"id": "6-77", "fr": "certain, e", "ipa": "", "pos": "adj.", "zh": "某些；肯定的；确定的", "ex": [["Je suis certain de la réponse.", "我对答案很确定。"]], "note": "阴性 certaine。", "forms": ["certain", "certaine"], "lesson": 6, "cloze": ["Je suis ___ de la réponse.", "certain"]}, {"id": "6-78", "fr": "région", "ipa": "", "pos": "n.f.", "zh": "地区；地带", "ex": [["Cette région est très belle.", "这个地区很美。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Cette ___ est très belle.", "région"]}, {"id": "6-79", "fr": "allumer", "ipa": "", "pos": "v.t.", "zh": "点火；点亮；打开（暖气、电器等）", "ex": [["J'allume la lumière.", "我打开灯。"]], "note": "第一组动词；反义词 éteindre 关掉。", "lesson": 6, "forms": null, "cloze": ["J'___ la lumière.", "allume"]}, {"id": "6-80", "fr": "feu", "ipa": "", "pos": "n.m.", "zh": "火", "ex": [["Il allume un feu.", "他生了火。"]], "note": "阳性名词。", "lesson": 6, "forms": null, "cloze": ["Il allume un ___.", "feu"]}, {"id": "6-81", "fr": "cheminée", "ipa": "", "pos": "n.f.", "zh": "壁炉；烟囱", "ex": [["Le feu brûle dans la cheminée.", "壁炉里火烧得正旺。"]], "note": "阴性名词。", "lesson": 6, "forms": null, "cloze": ["Le feu brûle dans la ___.", "cheminée"]}, {"id": "6-82", "fr": "dès", "ipa": "", "pos": "prép.", "zh": "从……起", "ex": [["Dès demain, je me lève tôt.", "从明天起，我早起。"]], "note": "介词，强调时间起点。", "lesson": 6, "forms": null, "cloze": ["___ demain, je me lève tôt.", "dès"]}, {"id": "6-83", "fr": "début", "ipa": "", "pos": "n.m.", "zh": "开始，开端", "ex": [["Au début du mois, il fait froid.", "月初天气冷。"]], "note": "阳性名词；au début de 在……之初。", "lesson": 6, "forms": null, "cloze": ["Au ___ du mois, il fait froid.", "début"]}, {"id": "6-84", "fr": "préparer", "ipa": "", "pos": "v.t.", "zh": "准备", "ex": [["Je prépare le dîner.", "我准备晚饭。"]], "note": "第一组动词；préparer qch 准备某物。", "lesson": 6, "forms": null, "cloze": ["Je ___ le dîner.", "prépare"]}, {"id": "6-85", "fr": "se préparer", "ipa": "", "pos": "v.pr.", "zh": "准备……；梳洗", "ex": [["Je me prépare pour la fête.", "我为聚会做准备。"]], "note": "代动词；se préparer à + inf. 准备做某事。", "lesson": 6, "forms": null, "cloze": ["Je me ___ pour la fête.", "prépare"]}, {"id": "6-86", "fr": "Noël", "ipa": "", "pos": "n.m.", "zh": "圣诞节", "ex": [["Joyeux Noël !", "圣诞快乐！"]], "note": "阳性名词，通常不加冠词。", "lesson": 6, "forms": null, "cloze": ["Joyeux ___ !", "Noël"]}, {"id": "6-87", "fr": "nouveau, nouvel, nouvelle, nouveaux, nouvelles", "ipa": "", "pos": "adj.", "zh": "新的", "ex": [["J'ai un nouveau téléphone.", "我有一部新手机。"]], "note": "阳性 nouveau（元音/哑音 h 前 nouvel），阴性 nouvelle，复数 nouveaux/nouvelles。", "forms": ["nouveau", "nouvel", "nouvelle", "nouveaux", "nouvelles"], "lesson": 6, "cloze": ["J'ai un ___ téléphone.", "nouveau"]}];
+
+/* ================= 主题 ================= */
+const root = document.documentElement;
+function applyTheme(t) { root.setAttribute('data-theme', t); try { localStorage.setItem('fq_theme', t); } catch(e){} }
+function initTheme() {
+  let t = 'light';
+  try { t = localStorage.getItem('fq_theme') || 'light'; } catch(e){}
+  applyTheme(t);
+}
+document.getElementById('themeToggle').addEventListener('click', () => {
+  applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+
+/* ================= 文本处理 ================= */
+function stripAccents(s) {
+  return s.replace(/œ/g,'oe').replace(/Œ/g,'oe').replace(/æ/g,'ae').replace(/Æ/g,'ae')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function normalizeFr(s) {
+  s = (s||'').toLowerCase().trim();
+  s = stripAccents(s);
+  s = s.replace(/^(le|la|les|un|une|des)[\s']+/, '');
+  s = s.replace(/^l'/, '');
+  s = s.replace(/['’`]/g, '');
+  s = s.replace(/^[.,!?;:…\s]+/, '');
+  s = s.replace(/[.,!?;:…\s]+$/, '');
+  s = s.replace(/\s+/g,' ').trim();
+  return s;
+}
+function normalizeZh(s) {
+  return (s||'').replace(/[\s，。、；：？！,…·\.!?;:()（）…]+/g,'');
+}
+function zhAlts(zh) {
+  const parts = zh.split(/[，,；;、/]/).map(normalizeZh).filter(Boolean);
+  const full = normalizeZh(zh);
+  if (full && !parts.includes(full)) parts.push(full);
+  return parts;
+}
+function checkFr(user, accepted) {
+  const u = normalizeFr(user);
+  if (!u) return false;
+  return accepted.some(a => normalizeFr(a) === u);
+}
+function checkZh(user, zh) {
+  const u = normalizeZh(user);
+  if (!u) return false;
+  return zhAlts(zh).some(a => u === a || (a.length >= 2 && u.includes(a)) || (u.length >= 2 && a.includes(u)));
+}
+
+/* ================= 状态 ================= */
+const state = {
+  lessons: new Set([1,2,3,4,5,6]),
+  mode: 'zh2fr',
+  order: 'random',
+  showAfterCorrect: false,
+  queue: [], idx: 0, correct: 0, wrong: 0, wrongEntries: [],
+  current: null, answered: false, peeked: false, _timer: null
+};
+const LESSONS = {1:'Leçon 1 · 问候与介绍',2:'Leçon 2 · 邀请与询问时间',3:'Leçon 3 · 问路',
+  4:'Leçon 4 · 征求意见',5:'Leçon 5 · 家庭',6:'Leçon 6 · 季节与天气'};
+const MODE_TEXT = {zh2fr:'中译法 · 请写出对应的法语单词/词组',
+  fr2zh:'法译中 · 请写出对应的中文释义',
+  cloze:'句子填空 · 用提示词的正确形式填空（注意变位 / 性数配合）'};
+
+/* ================= 设置界面渲染 ================= */
+function buildLessonChips() {
+  const wrap = document.getElementById('lessonChips');
+  wrap.innerHTML = '';
+  for (let n=1;n<=6;n++) {
+    const c = document.createElement('div');
+    c.className = 'chip' + (state.lessons.has(n) ? ' on' : '');
+    c.textContent = LESSONS[n];
+    c.addEventListener('click', () => {
+      if (state.lessons.has(n)) state.lessons.delete(n); else state.lessons.add(n);
+      c.classList.toggle('on');
+    });
+    wrap.appendChild(c);
+  }
+}
+function buildOrderChips() {
+  document.querySelectorAll('#orderChips .chip').forEach(c => {
+    c.classList.toggle('on', c.dataset.order === state.order);
+    c.addEventListener('click', () => { state.order = c.dataset.order; buildOrderChips(); });
+  });
+}
+function buildModeCards() {
+  document.querySelectorAll('#modeGrid .mode-card').forEach(c => {
+    c.classList.toggle('on', c.dataset.mode === state.mode);
+    c.addEventListener('click', () => { state.mode = c.dataset.mode; buildModeCards(); });
+  });
+}
+function buildSwitch() {
+  const sw = document.getElementById('showAfterCorrect');
+  sw.classList.toggle('on', state.showAfterCorrect);
+  sw.onclick = () => { state.showAfterCorrect = !state.showAfterCorrect; sw.classList.toggle('on', state.showAfterCorrect); };
+}
+
+function showScreen(id) {
+  ['settingsScreen','quizScreen','finishScreen'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+/* ================= 测验流程 ================= */
+function startQuiz() {
+  if (state.lessons.size === 0) return;
+  const entries = DATA.filter(e => state.lessons.has(e.lesson));
+  state.queue = state.order === 'random' ? shuffle(entries) : entries.slice();
+  state.idx = 0; state.correct = 0; state.wrong = 0; state.wrongEntries = [];
+  showScreen('quizScreen');
+  showQuestion();
+}
+function shuffle(a) {
+  const arr = a.slice();
+  for (let i=arr.length-1;i>0;i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+
+function clearTimer() { if (state._timer) { clearTimeout(state._timer); state._timer = null; } }
+
+function showQuestion() {
+  clearTimer();
+  state.answered = false; state.peeked = false;
+  document.getElementById('peekBtn').disabled = false;
+  document.getElementById('peekBtn').textContent = '💡 查看释义';
+  document.getElementById('submitBtn').disabled = false;
+  document.getElementById('answerInput').disabled = false;
+  document.getElementById('answerInput').value = '';
+  document.getElementById('answerInput').focus();
+  setFeedback('', '');
+  document.getElementById('nextBtn').style.display = 'none';
+  document.getElementById('infoCard').classList.remove('show');
+  document.getElementById('questionCard').classList.remove('shake');
+
+  if (state.idx >= state.queue.length) { showFinish(); return; }
+
+  state.current = state.queue[state.idx];
+  const e = state.current;
+  document.getElementById('progressLbl').textContent = `第 ${state.idx+1} / ${state.queue.length} 题`;
+  document.getElementById('progressFill').style.width = ((state.idx) / state.queue.length * 100) + '%';
+  updatePills();
+  document.getElementById('modeTag').textContent = MODE_TEXT[state.mode];
+
+  const q = document.getElementById('question');
+  const hint = document.getElementById('hint');
+  if (state.mode === 'zh2fr') {
+    q.innerHTML = escapeHtml(e.zh);
+    hint.textContent = e.pos ? `词性：${e.pos}` : '';
+  } else if (state.mode === 'fr2zh') {
+    q.innerHTML = escapeHtml(e.fr);
+    hint.textContent = e.pos ? `词性：${e.pos}` : '';
+  } else {
+    q.innerHTML = escapeHtml(e.cloze[0]).replace('___', '<span class="blank">____</span>');
+    hint.textContent = `提示词：${e.fr}` + (e.pos ? `　·　词性：${e.pos}` : '');
+  }
+}
+
+function updatePills() {
+  document.getElementById('okPill').textContent = '✓ ' + state.correct;
+  document.getElementById('badPill').textContent = '✗ ' + state.wrong;
+}
+
+function currentAccepted() {
+  const e = state.current;
+  if (state.mode === 'fr2zh') return e.zh;
+  if (state.mode === 'cloze') return [e.cloze[1]];
+  return (e.forms && e.forms.length) ? e.forms : [e.fr];
+}
+
+function submit() {
+  if (!state.current || state.answered) return;
+  const user = document.getElementById('answerInput').value.trim();
+  if (!user) { setFeedback('请输入答案后再提交。', ''); return; }
+
+  let ok;
+  if (state.mode === 'fr2zh') ok = checkZh(user, currentAccepted());
+  else ok = checkFr(user, currentAccepted());
+
+  state.answered = true;
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('answerInput').disabled = true;
+  document.getElementById('peekBtn').disabled = true;
+
+  const e = state.current;
+  if (ok) {
+    state.correct++;
+    setFeedback('✓ 回答正确！', 'ok');
+    if (state.showAfterCorrect) {
+      renderInfo(e, '✅ 答对了 · 释义');
+      document.getElementById('nextBtn').style.display = '';
+    } else {
+      state._timer = setTimeout(advance, 900);
+    }
+  } else {
+    state.wrong++;
+    state.wrongEntries.push(e);
+    setFeedback('✗ 回答错误', 'bad');
+    document.getElementById('questionCard').classList.add('shake');
+    renderInfo(e, '❌ 答错 · 释义与例句', correctAnswerDisplay());
+    document.getElementById('nextBtn').style.display = '';
+  }
+  updatePills();
+}
+
+function correctAnswerDisplay() {
+  const e = state.current;
+  if (state.mode === 'zh2fr') return `正确答案：${e.fr}`;
+  if (state.mode === 'fr2zh') return `正确答案：${e.zh}`;
+  return `正确答案：${e.cloze[1]}`;
+}
+
+function peek() {
+  if (!state.current || state.answered) return;
+  state.peeked = true;
+  document.getElementById('peekBtn').disabled = true;
+  document.getElementById('peekBtn').textContent = '已查看释义';
+  renderInfo(state.current, '📖 释义');
+}
+
+function advance() { clearTimer(); state.idx++; showQuestion(); }
+
+function setFeedback(text, kind) {
+  const f = document.getElementById('feedback');
+  if (!text) { f.className = 'feedback'; f.textContent = ''; return; }
+  f.className = 'feedback show ' + kind;
+  f.textContent = text;
+}
+
+function renderInfo(e, header, reveal) {
+  const card = document.getElementById('infoCard');
+  let html = '';
+  if (header) html += `<div class="info-head" style="margin-bottom:10px">${escapeHtml(header)}</div>`;
+  const ipa = e.ipa ? `<span class="ipa">${escapeHtml(e.ipa)}</span>` : '';
+  html += `<div class="info-head">${escapeHtml(e.fr)}${ipa}</div>`;
+  if (e.pos) html += `<div class="info-line"><span class="k">词性</span>${escapeHtml(e.pos)}</div>`;
+  html += `<div class="info-line"><span class="k">释义</span>${escapeHtml(e.zh)}</div>`;
+  e.ex.forEach(x => {
+    html += `<div class="info-ex"><div class="fr">${escapeHtml(x[0])}</div><div class="zh">${escapeHtml(x[1])}</div></div>`;
+  });
+  if (e.note) html += `<div class="info-note">〔语法〕${escapeHtml(e.note)}</div>`;
+  if (reveal) html += `<div class="answer-reveal">${escapeHtml(reveal)}</div>`;
+  card.innerHTML = html;
+  card.classList.add('show');
+}
+
+/* ================= 结束界面 ================= */
+function showFinish() {
+  clearTimer();
+  const total = state.correct + state.wrong;
+  const rate = total ? Math.round(state.correct/total*100) : 0;
+  document.getElementById('finishEmoji').textContent = rate >= 100 ? '👑' : (rate >= 80 ? '🎉' : (rate >= 60 ? '💪' : '📚'));
+  animateCount('finishOk', state.correct);
+  animateCount('finishBad', state.wrong);
+  animateCount('finishRate', rate, '%');
+  const rw = document.getElementById('reviewWrap');
+  if (state.wrongEntries.length) {
+    rw.style.display = '';
+    document.getElementById('reviewList').innerHTML = state.wrongEntries.map(e => {
+      const ipa = e.ipa ? ' ' + e.ipa : '';
+      return `<div class="review-item"><span class="r-fr">${escapeHtml(e.fr)}${escapeHtml(ipa)}</span><span class="r-pos">${escapeHtml(e.pos)}</span><span class="r-zh">${escapeHtml(e.zh)}</span></div>`;
+    }).join('');
+  } else {
+    rw.style.display = 'none';
+  }
+  showScreen('finishScreen');
+}
+function animateCount(id, target, suffix) {
+  const el = document.getElementById(id);
+  const s = suffix || '';
+  const dur = 700, t0 = performance.now();
+  function step(t) {
+    const p = Math.min(1, (t-t0)/dur);
+    const eased = 1 - Math.pow(1-p, 3);
+    el.textContent = Math.round(target*eased) + s;
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ================= 事件绑定 ================= */
+document.getElementById('startBtn').addEventListener('click', startQuiz);
+document.getElementById('submitBtn').addEventListener('click', submit);
+document.getElementById('peekBtn').addEventListener('click', peek);
+document.getElementById('nextBtn').addEventListener('click', advance);
+document.getElementById('backBtn').addEventListener('click', () => { clearTimer(); showScreen('settingsScreen'); });
+document.getElementById('againBtn').addEventListener('click', startQuiz);
+document.getElementById('finishBackBtn').addEventListener('click', () => showScreen('settingsScreen'));
+document.getElementById('answerInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); e.stopPropagation(); } });
+
+/* 答题后按回车进入下一题 */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && state.answered) advance();
+});
+
+/* ================= 自检（供封装端调用） ================= */
+function selfTest() {
+  const r = {
+    dataLen: DATA.length,
+    clozeOk: DATA.every(e => e.cloze && e.cloze[0].includes('___') && e.cloze[1]),
+    lessons: Array.from(new Set(DATA.map(e => e.lesson))).sort(),
+    checks: {
+      fr1: checkFr("l'école", ['école']),
+      fr2: checkFr('bonne', ['bon','bonne']),
+      fr3: checkFr('Comment', ['comment']),
+      zh1: checkZh('怎样', '怎样，如何'),
+      zh2: checkZh('如何', '怎样，如何'),
+      zh3: checkZh('在', '在……；去……'),
+      zh4: !checkZh('什么', '怎样，如何'),
+    }
+  };
+  return JSON.stringify(r);
+}
+
+/* ================= 初始化 ================= */
+initTheme();
+buildLessonChips();
+buildOrderChips();
+buildModeCards();
+buildSwitch();
+showScreen('settingsScreen');
+</script>
+</body>
+</html>

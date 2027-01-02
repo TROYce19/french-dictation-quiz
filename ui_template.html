@@ -449,6 +449,46 @@ body::after {
   }
 }
 
+
+
+/* ===== 15. 错题本 / 练习记录 / 列表 ===== */
+.settings-card { max-height: 100%; overflow-y: auto; }
+.subnav { display: flex; gap: 12px; margin: 20px 0 4px; }
+.subnav .btn { flex: 1; }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 700;
+}
+.list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 46vh; overflow-y: auto; }
+.list-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: var(--radius-md);
+  background: var(--surface); border: 1px solid var(--border);
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.list-item:hover { background: var(--surface-2); }
+.li-main { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.icon-x {
+  flex: none; width: 26px; height: 26px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--text-3); cursor: pointer; font-size: 13px;
+  transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.icon-x:hover { color: var(--danger); background: var(--danger-soft); }
+.history-item { flex-direction: column; align-items: stretch; }
+.hi-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hi-date { font-weight: 600; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.hi-mode { font-size: 12px; color: var(--text-3); background: var(--surface-2); padding: 2px 8px; border-radius: 6px; }
+.hi-acc { font-weight: 700; font-variant-numeric: tabular-nums; }
+.hi-wrong { font-size: 13px; color: var(--text-2); }
+.hi-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+.hi-detail { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 8px; }
+.empty { text-align: center; color: var(--text-3); font-style: italic; padding: 26px 10px; }
+.add-note-btn { align-self: flex-start; margin-bottom: 14px; }
+
 </style>
 </head>
 <body>
@@ -489,6 +529,19 @@ body::after {
           <div class="switch" id="showAfterCorrect"></div>
           <span class="switch-label">答对后也显示释义（默认：答对直接过）</span>
         </div>
+        <div class="switch-row" style="margin-top:10px">
+          <div class="switch" id="loop"></div>
+          <span class="switch-label">错题循环（本局做错的题会重复出现，直到全部答对才结束）</span>
+        </div>
+        <div style="margin-top:14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <span class="switch-label">保存最艰难的练习次数：</span>
+          <div class="chips" id="saveCountChips"></div>
+        </div>
+
+        <div class="subnav">
+          <button class="btn ghost" id="notebookEntryBtn">📒 错题本</button>
+          <button class="btn ghost" id="historyEntryBtn">📊 练习记录</button>
+        </div>
 
         <button class="btn start-btn" id="startBtn">开始练习 →</button>
       </div>
@@ -521,6 +574,8 @@ body::after {
 
       <div class="feedback" id="feedback"></div>
 
+      <button class="btn ghost add-note-btn" id="addNoteBtn" style="display:none">＋ 加入错题本</button>
+
       <div class="glass info-card" id="infoCard"></div>
 
       <div class="foot">
@@ -550,10 +605,39 @@ body::after {
       </div>
     </section>
 
+    <!-- 错题本 -->
+    <section id="notebookScreen" class="screen hidden">
+      <div class="glass lift settings-card">
+        <div class="big-title" style="font-size:26px">📒 错题本</div>
+        <div class="subtitle" id="notebookCount"></div>
+        <div class="list" id="notebookList"></div>
+        <div class="finish-btns" style="margin-top:18px">
+          <button class="btn" id="notebookPracticeBtn">练习错题本</button>
+          <button class="btn ghost" id="notebookBackBtn">← 返回设置</button>
+          <button class="btn ghost" id="notebookClearBtn">清空</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 练习记录 -->
+    <section id="historyScreen" class="screen hidden">
+      <div class="glass lift settings-card">
+        <div class="big-title" style="font-size:26px">📊 练习记录（最艰难）</div>
+        <div class="subtitle" id="historyCount"></div>
+        <div class="list" id="historyList"></div>
+        <div class="finish-btns" style="margin-top:18px">
+          <button class="btn ghost" id="historyBackBtn">← 返回设置</button>
+          <button class="btn ghost" id="historyClearBtn">清空</button>
+        </div>
+      </div>
+    </section>
+
   </div>
 
 <script>
 const DATA = __DATA__;
+const DATA_BY_ID = {};
+DATA.forEach(e => { DATA_BY_ID[e.id] = e; });
 
 /* ================= 主题 ================= */
 const root = document.documentElement;
@@ -603,15 +687,34 @@ function checkZh(user, zh) {
   return zhAlts(zh).some(a => u === a || (a.length >= 2 && u.includes(a)) || (u.length >= 2 && a.includes(u)));
 }
 
+/* ================= 持久化 ================= */
+const K_SET = 'fq_settings', K_NOTE = 'fq_notebook', K_HIST = 'fq_history';
+function loadJSON(key, def) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
 /* ================= 状态 ================= */
 const state = {
   lessons: new Set([1,2,3,4,5,6]),
   mode: 'zh2fr',
   order: 'random',
   showAfterCorrect: false,
-  queue: [], idx: 0, correct: 0, wrong: 0, wrongEntries: [],
-  current: null, answered: false, peeked: false, _timer: null
+  loop: false,
+  saveCount: 3,
+  queue: [], idx: 0, correct: 0, wrong: 0,
+  wrongIds: new Set(), mastered: new Set(), totalUnique: 0,
+  current: null, answered: false, peeked: false, _timer: null,
+  notebook: [], history: [], lastCustomEntries: null
 };
+
+function loadState() {
+  const st = loadJSON(K_SET, {});
+  if (typeof st.showAfterCorrect === 'boolean') state.showAfterCorrect = st.showAfterCorrect;
+  if (typeof st.loop === 'boolean') state.loop = st.loop;
+  if (typeof st.saveCount === 'number' && st.saveCount >= 1) state.saveCount = st.saveCount;
+  const nb = loadJSON(K_NOTE, []); state.notebook = Array.isArray(nb) ? nb : [];
+  const hh = loadJSON(K_HIST, []); state.history = Array.isArray(hh) ? hh : [];
+}
+function saveSettings() { saveJSON(K_SET, { showAfterCorrect: state.showAfterCorrect, loop: state.loop, saveCount: state.saveCount }); }
 const LESSONS = {1:'Leçon 1 · 问候与介绍',2:'Leçon 2 · 邀请与询问时间',3:'Leçon 3 · 问路',
   4:'Leçon 4 · 征求意见',5:'Leçon 5 · 家庭',6:'Leçon 6 · 季节与天气'};
 const MODE_TEXT = {zh2fr:'中译法 · 请写出对应的法语单词/词组',
@@ -645,27 +748,45 @@ function buildModeCards() {
     c.addEventListener('click', () => { state.mode = c.dataset.mode; buildModeCards(); });
   });
 }
-function buildSwitch() {
-  const sw = document.getElementById('showAfterCorrect');
-  sw.classList.toggle('on', state.showAfterCorrect);
-  sw.onclick = () => { state.showAfterCorrect = !state.showAfterCorrect; sw.classList.toggle('on', state.showAfterCorrect); };
+function bindToggle(id, key) {
+  const sw = document.getElementById(id);
+  sw.classList.toggle('on', state[key]);
+  sw.onclick = () => { state[key] = !state[key]; sw.classList.toggle('on', state[key]); saveSettings(); };
 }
-
-function showScreen(id) {
-  ['settingsScreen','quizScreen','finishScreen'].forEach(s => {
-    document.getElementById(s).classList.toggle('hidden', s !== id);
+function buildSaveCount() {
+  const wrap = document.getElementById('saveCountChips');
+  wrap.innerHTML = '';
+  [1,2,3,5,10].forEach(n => {
+    const c = document.createElement('div');
+    c.className = 'chip' + (state.saveCount === n ? ' on' : '');
+    c.textContent = n + ' 次';
+    c.addEventListener('click', () => { state.saveCount = n; saveSettings(); buildSaveCount(); });
+    wrap.appendChild(c);
   });
 }
 
+function showScreen(id) {
+  ['settingsScreen','quizScreen','finishScreen','notebookScreen','historyScreen'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+  if (id === 'settingsScreen') updateSubnavBadges();
+}
+
 /* ================= 测验流程 ================= */
-function startQuiz() {
-  if (state.lessons.size === 0) return;
-  const entries = DATA.filter(e => state.lessons.has(e.lesson));
+function startQuiz(customEntries) {
+  const useCustom = customEntries && customEntries.length;
+  state.lastCustomEntries = useCustom ? customEntries.slice() : null;
+  const entries = useCustom ? customEntries.slice() : DATA.filter(e => state.lessons.has(e.lesson));
+  if (!entries.length) return;
   state.queue = state.order === 'random' ? shuffle(entries) : entries.slice();
-  state.idx = 0; state.correct = 0; state.wrong = 0; state.wrongEntries = [];
+  state.idx = 0; state.correct = 0; state.wrong = 0;
+  state.wrongIds = new Set();
+  state.mastered = new Set();
+  state.totalUnique = new Set(entries.map(e => e.id)).size;
   showScreen('quizScreen');
   showQuestion();
 }
+function restartSame() { startQuiz(state.lastCustomEntries); }
 function shuffle(a) {
   const arr = a.slice();
   for (let i=arr.length-1;i>0;i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
@@ -687,13 +808,19 @@ function showQuestion() {
   document.getElementById('nextBtn').style.display = 'none';
   document.getElementById('infoCard').classList.remove('show');
   document.getElementById('questionCard').classList.remove('shake');
+  document.getElementById('addNoteBtn').style.display = 'none';
 
   if (state.idx >= state.queue.length) { showFinish(); return; }
 
   state.current = state.queue[state.idx];
   const e = state.current;
-  document.getElementById('progressLbl').textContent = `第 ${state.idx+1} / ${state.queue.length} 题`;
-  document.getElementById('progressFill').style.width = ((state.idx) / state.queue.length * 100) + '%';
+  if (state.loop) {
+    document.getElementById('progressLbl').textContent = `已掌握 ${state.mastered.size} / ${state.totalUnique} 题（错题循环）`;
+    document.getElementById('progressFill').style.width = (state.totalUnique ? (state.mastered.size / state.totalUnique * 100) : 0) + '%';
+  } else {
+    document.getElementById('progressLbl').textContent = `第 ${state.idx+1} / ${state.queue.length} 题`;
+    document.getElementById('progressFill').style.width = ((state.idx) / state.queue.length * 100) + '%';
+  }
   updatePills();
   document.getElementById('modeTag').textContent = MODE_TEXT[state.mode];
 
@@ -740,6 +867,7 @@ function submit() {
   const e = state.current;
   if (ok) {
     state.correct++;
+    state.mastered.add(e.id);
     setFeedback('✓ 回答正确！', 'ok');
     if (state.showAfterCorrect) {
       renderInfo(e, '✅ 答对了 · 释义');
@@ -749,11 +877,13 @@ function submit() {
     }
   } else {
     state.wrong++;
-    state.wrongEntries.push(e);
+    state.wrongIds.add(e.id);
     setFeedback('✗ 回答错误', 'bad');
     document.getElementById('questionCard').classList.add('shake');
     renderInfo(e, '❌ 答错 · 释义与例句', correctAnswerDisplay());
     document.getElementById('nextBtn').style.display = '';
+    if (state.loop) state.queue.push(e);
+    showAddNoteBtn(e);
   }
   updatePills();
 }
@@ -763,6 +893,28 @@ function correctAnswerDisplay() {
   if (state.mode === 'zh2fr') return `正确答案：${e.fr}`;
   if (state.mode === 'fr2zh') return `正确答案：${e.zh}`;
   return `正确答案：${e.cloze[1]}`;
+}
+
+function showAddNoteBtn(e) {
+  const btn = document.getElementById('addNoteBtn');
+  if (state.notebook.includes(e.id)) {
+    btn.textContent = '✓ 已在错题本';
+    btn.disabled = true;
+  } else {
+    btn.textContent = '＋ 加入错题本';
+    btn.disabled = false;
+  }
+  btn.style.display = '';
+}
+function addToNotebook() {
+  const e = state.current;
+  if (!e || state.notebook.includes(e.id)) return;
+  state.notebook.unshift(e.id);
+  saveJSON(K_NOTE, state.notebook);
+  const btn = document.getElementById('addNoteBtn');
+  btn.textContent = '✓ 已加入错题本';
+  btn.disabled = true;
+  updateSubnavBadges();
 }
 
 function peek() {
@@ -800,8 +952,28 @@ function renderInfo(e, header, reveal) {
 }
 
 /* ================= 结束界面 ================= */
+function saveSession() {
+  if (!state.wrongIds.size) return;
+  const attempts = state.correct + state.wrong;
+  const rec = {
+    ts: Date.now(),
+    mode: state.mode,
+    total: state.totalUnique,
+    correct: state.correct,
+    wrong: state.wrong,
+    wrongIds: Array.from(state.wrongIds),
+    accuracy: attempts ? Math.round(state.correct / attempts * 100) : 0,
+    loop: state.loop
+  };
+  state.history.unshift(rec);
+  state.history.sort((a, b) => (a.accuracy - b.accuracy) || (b.ts - a.ts));
+  if (state.history.length > state.saveCount) state.history = state.history.slice(0, state.saveCount);
+  saveJSON(K_HIST, state.history);
+}
+
 function showFinish() {
   clearTimer();
+  saveSession();
   const total = state.correct + state.wrong;
   const rate = total ? Math.round(state.correct/total*100) : 0;
   document.getElementById('finishEmoji').textContent = rate >= 100 ? '👑' : (rate >= 80 ? '🎉' : (rate >= 60 ? '💪' : '📚'));
@@ -809,9 +981,11 @@ function showFinish() {
   animateCount('finishBad', state.wrong);
   animateCount('finishRate', rate, '%');
   const rw = document.getElementById('reviewWrap');
-  if (state.wrongEntries.length) {
+  if (state.wrongIds.size) {
     rw.style.display = '';
-    document.getElementById('reviewList').innerHTML = state.wrongEntries.map(e => {
+    document.getElementById('reviewList').innerHTML = Array.from(state.wrongIds).map(id => {
+      const e = DATA_BY_ID[id];
+      if (!e) return '';
       const ipa = e.ipa ? ' ' + e.ipa : '';
       return `<div class="review-item"><span class="r-fr">${escapeHtml(e.fr)}${escapeHtml(ipa)}</span><span class="r-pos">${escapeHtml(e.pos)}</span><span class="r-zh">${escapeHtml(e.zh)}</span></div>`;
     }).join('');
@@ -837,15 +1011,119 @@ function escapeHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+function updateSubnavBadges() {
+  const nb = document.getElementById('notebookEntryBtn');
+  const hb = document.getElementById('historyEntryBtn');
+  if (nb) nb.innerHTML = '📒 错题本 <span class="badge">' + state.notebook.length + '</span>';
+  if (hb) hb.innerHTML = '📊 练习记录 <span class="badge">' + state.history.length + '</span>';
+}
+function fmtDate(ts) {
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function entryRow(e) {
+  const ipa = e.ipa ? ' ' + e.ipa : '';
+  return `<span class="r-fr">${escapeHtml(e.fr)}${escapeHtml(ipa)}</span><span class="r-pos">${escapeHtml(e.pos)}</span><span class="r-zh">${escapeHtml(e.zh)}</span>`;
+}
+
+function renderNotebook() {
+  const list = document.getElementById('notebookList');
+  document.getElementById('notebookCount').textContent = `共 ${state.notebook.length} 词（做错的题可点「＋ 加入错题本」收藏）`;
+  const pb = document.getElementById('notebookPracticeBtn');
+  if (!state.notebook.length) {
+    list.innerHTML = '<div class="empty">错题本为空</div>';
+    pb.disabled = true;
+    return;
+  }
+  pb.disabled = false;
+  list.innerHTML = state.notebook.map((id, i) => {
+    const e = DATA_BY_ID[id];
+    if (!e) return '';
+    return `<div class="list-item"><div class="li-main">${entryRow(e)}</div><button class="icon-x" data-act="note-remove" data-i="${i}" title="移除">✕</button></div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  document.getElementById('historyCount').textContent = `自动保存最艰难的 ${state.saveCount} 次练习（按正确率从低到高）`;
+  if (!state.history.length) {
+    list.innerHTML = '<div class="empty">暂无练习记录。完成一次有错题的练习后会自动保存。</div>';
+    return;
+  }
+  const MODE_NAME = { zh2fr:'中译法', fr2zh:'法译中', cloze:'句子填空' };
+  list.innerHTML = state.history.map((h, i) => {
+    const words = (h.wrongIds || []).map(id => DATA_BY_ID[id]).filter(Boolean);
+    const accColor = h.accuracy < 60 ? 'var(--danger)' : 'var(--accent)';
+    return `<div class="list-item history-item">
+      <div class="hi-top">
+        <span class="hi-date">${fmtDate(h.ts)}</span>
+        <span class="hi-mode">${MODE_NAME[h.mode] || h.mode}</span>
+        <span class="hi-acc" style="color:${accColor}">正确率 ${h.accuracy}%</span>
+        <span class="hi-wrong">错 ${words.length} 题</span>
+      </div>
+      <div class="hi-actions">
+        <button class="btn ghost btn-sm" data-act="hist-practice" data-i="${i}">练习这 ${words.length} 道错题</button>
+        <button class="btn ghost btn-sm" data-act="hist-toggle" data-i="${i}">查看错题</button>
+        <button class="btn ghost btn-sm" data-act="hist-remove" data-i="${i}">删除</button>
+      </div>
+      <div class="hi-detail" id="histDetail-${i}" style="display:none">${words.map(e => `<div class="review-item">${entryRow(e)}</div>`).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function onNotebookClick(ev) {
+  const btn = ev.target.closest('[data-act]');
+  if (!btn) return;
+  if (btn.dataset.act === 'note-remove') {
+    state.notebook.splice(+btn.dataset.i, 1);
+    saveJSON(K_NOTE, state.notebook);
+    renderNotebook();
+    updateSubnavBadges();
+  }
+}
+function onHistoryClick(ev) {
+  const btn = ev.target.closest('[data-act]');
+  if (!btn) return;
+  const i = +btn.dataset.i;
+  const h = state.history[i];
+  if (!h) return;
+  const act = btn.dataset.act;
+  if (act === 'hist-practice') {
+    const entries = (h.wrongIds || []).map(id => DATA_BY_ID[id]).filter(Boolean);
+    if (entries.length) startQuiz(entries);
+  } else if (act === 'hist-toggle') {
+    const d = document.getElementById('histDetail-' + i);
+    const shown = d.style.display !== 'none';
+    d.style.display = shown ? 'none' : '';
+    btn.textContent = shown ? '查看错题' : '收起';
+  } else if (act === 'hist-remove') {
+    state.history.splice(i, 1);
+    saveJSON(K_HIST, state.history);
+    renderHistory();
+    updateSubnavBadges();
+  }
+}
+
 /* ================= 事件绑定 ================= */
-document.getElementById('startBtn').addEventListener('click', startQuiz);
+document.getElementById('startBtn').addEventListener('click', () => startQuiz());
 document.getElementById('submitBtn').addEventListener('click', submit);
 document.getElementById('peekBtn').addEventListener('click', peek);
 document.getElementById('nextBtn').addEventListener('click', advance);
 document.getElementById('backBtn').addEventListener('click', () => { clearTimer(); showScreen('settingsScreen'); });
-document.getElementById('againBtn').addEventListener('click', startQuiz);
+document.getElementById('againBtn').addEventListener('click', () => restartSame());
 document.getElementById('finishBackBtn').addEventListener('click', () => showScreen('settingsScreen'));
+document.getElementById('addNoteBtn').addEventListener('click', addToNotebook);
 document.getElementById('answerInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); e.stopPropagation(); } });
+document.getElementById('notebookEntryBtn').addEventListener('click', () => { renderNotebook(); showScreen('notebookScreen'); });
+document.getElementById('historyEntryBtn').addEventListener('click', () => { renderHistory(); showScreen('historyScreen'); });
+document.getElementById('notebookBackBtn').addEventListener('click', () => showScreen('settingsScreen'));
+document.getElementById('historyBackBtn').addEventListener('click', () => showScreen('settingsScreen'));
+document.getElementById('notebookClearBtn').addEventListener('click', () => { state.notebook = []; saveJSON(K_NOTE, []); renderNotebook(); updateSubnavBadges(); });
+document.getElementById('historyClearBtn').addEventListener('click', () => { state.history = []; saveJSON(K_HIST, []); renderHistory(); updateSubnavBadges(); });
+document.getElementById('notebookPracticeBtn').addEventListener('click', () => startQuiz(state.notebook.map(id => DATA_BY_ID[id]).filter(Boolean)));
+document.getElementById('notebookList').addEventListener('click', onNotebookClick);
+document.getElementById('historyList').addEventListener('click', onHistoryClick);
 
 /* 答题后按回车进入下一题 */
 document.addEventListener('keydown', e => {
@@ -858,6 +1136,14 @@ function selfTest() {
     dataLen: DATA.length,
     clozeOk: DATA.every(e => e.cloze && e.cloze[0].includes('___') && e.cloze[1]),
     lessons: Array.from(new Set(DATA.map(e => e.lesson))).sort(),
+    newFeat: {
+      dataById: !!DATA_BY_ID[DATA[0].id],
+      notebookScreen: !!document.getElementById('notebookScreen'),
+      historyScreen: !!document.getElementById('historyScreen'),
+      addNoteBtn: !!document.getElementById('addNoteBtn'),
+      loopSwitch: !!document.getElementById('loop'),
+      saveCount: !!document.getElementById('saveCountChips')
+    },
     checks: {
       fr1: checkFr("l'école", ['école']),
       fr2: checkFr('bonne', ['bon','bonne']),
@@ -873,10 +1159,14 @@ function selfTest() {
 
 /* ================= 初始化 ================= */
 initTheme();
+loadState();
 buildLessonChips();
 buildOrderChips();
 buildModeCards();
-buildSwitch();
+bindToggle('showAfterCorrect', 'showAfterCorrect');
+bindToggle('loop', 'loop');
+buildSaveCount();
+updateSubnavBadges();
 showScreen('settingsScreen');
 </script>
 </body>
